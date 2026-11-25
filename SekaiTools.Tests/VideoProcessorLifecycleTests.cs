@@ -28,32 +28,18 @@ public class VideoProcessorLifecycleTests
         });
         using var session = new SubtitleRecognitionSession(fixture.CreateConfig(), new VideoProcessCallbacks(),
             fixture, fixture);
-        var processor = session.Processor;
-        var initial = processor.CaptureState();
-        processor.ApplyState(new ProcessingState
+        var state = session.Processor.CaptureState();
+        var frameSets = Assert.IsType<DialogMatcherStateDto>(state.Dialog).FrameSets;
+        frameSets[0] = new DialogFrameSetDto { Finished = true };
+        frameSets[1] = new DialogFrameSetDto
         {
-            Metadata = initial.Metadata,
-            VideoFilePath = initial.VideoFilePath,
-            ScriptFilePath = initial.ScriptFilePath,
-            TranslateFilePath = initial.TranslateFilePath,
-            FrameIndex = 2,
-            StopReason = ProcessStopReason.Canceled,
-            Dialog = new DialogMatcherStateDto
-            {
-                FrameSets =
-                [
-                    new DialogFrameSetDto { Finished = true },
-                    new DialogFrameSetDto
-                    {
-                        Finished = true,
-                        Frames = hasRecognizedDialog ? [new FrameResultDto(1, 10, 10)] : []
-                    }
-                ]
-            }
-        });
+            Finished = true,
+            Frames = hasRecognizedDialog ? [new FrameResultDto(1, 10, 10)] : []
+        };
+        session.Processor.ApplyState(state);
 
         List<int> replayed = [];
-        processor.ReplayFinishedCallbacks(dialog => replayed.Add(dialog.Data.Index), _ => { }, _ => { });
+        session.Processor.ReplayFinishedCallbacks(dialog => replayed.Add(dialog.Data.Index), _ => { }, _ => { });
         var result = session.CollectResult();
 
         Assert.Equal(hasRecognizedDialog, result.Report.CanExport);
