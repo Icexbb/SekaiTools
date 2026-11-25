@@ -20,8 +20,12 @@ public class ProjectDependencyTests
             "SekaiToolsGUI",
             [
                 "SekaiDataFetch", "SekaiToolsConfiguration", "SekaiToolsCore", "SekaiToolsInfrastructure",
-                "SekaiToolsMedia", "SekaiToolsSubtitles"
+                "SekaiToolsMedia", "SekaiToolsSubtitles", "SekaiToolsWorkbench"
             ]
+        },
+        {
+            "SekaiToolsWorkbench",
+            ["SekaiDataFetch", "SekaiToolsBase", "SekaiToolsConfiguration", "SekaiToolsCore"]
         },
         { "Updater", ["SekaiToolsConfiguration"] }
     };

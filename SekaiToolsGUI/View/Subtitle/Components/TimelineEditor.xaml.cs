@@ -13,6 +13,7 @@ using NAudio.Wave.SampleProviders;
 using SekaiToolsBase;
 using SekaiToolsCore.Process.FrameSet;
 using SekaiToolsCore.Process.Model;
+using SekaiToolsCore.Timing;
 using SekaiToolsGUI.ViewModel.Setting;
 using SekaiToolsGUI.ViewModel.Subtitle;
 using Path = System.Windows.Shapes.Path;
@@ -76,47 +77,14 @@ public sealed class TimelineEventSelection(
 
     public void SetFrameRange(int startFrame, int endFrame)
     {
-        switch (FrameSet)
-        {
-            case DialogBaseFrameSet dialog:
-                dialog.SetFrameRange(startFrame, endFrame);
-                if (dialog.SeparatorEnabled && endFrame - startFrame >= 2)
-                    dialog.SetSeparator(
-                        Math.Clamp(dialog.Separate.SeparateFrame, startFrame + 1, endFrame - 1),
-                        dialog.Separate.SeparatorContentIndex);
-
-                break;
-            case BannerBaseFrameSet banner:
-                banner.SetFrameRange(startFrame, endFrame);
-                break;
-            case MarkerBaseFrameSet marker:
-                marker.SetFrameRange(startFrame, endFrame);
-                break;
-            default:
-                throw new NotSupportedException($"不支持编辑 {FrameSet.GetType().Name} 的时间范围");
-        }
-
+        TimingEditSnapshot.SetRange(FrameSet, startFrame, endFrame);
         TimingChanged();
     }
 
     public void SetSeparateFrame(int separateFrame)
     {
-        if (FrameSet is not DialogBaseFrameSet { SeparatorEnabled: true } dialog)
-            return;
-
-        var minimum = dialog.StartIndex() + 1;
-        var maximum = dialog.EndIndex() - 1;
-        if (minimum > maximum)
-            return;
-
-        var coercedFrame = Math.Clamp(separateFrame, minimum, maximum);
-        if (dialog.Separate.SeparateFrame == coercedFrame)
-            return;
-
-        dialog.SetSeparator(
-            coercedFrame,
-            dialog.Separate.SeparatorContentIndex);
-        TimingChanged();
+        if (TimingEditSnapshot.SetSeparator(FrameSet, separateFrame))
+            TimingChanged();
     }
 }
 
@@ -135,7 +103,7 @@ public partial class TimelineEditor : UserControl
     private readonly List<TimelineHitRegion> _eventHitRegions = [];
     private readonly List<TimelineEventSelection> _events = [];
     private readonly DispatcherTimer _playbackTimer;
-    private readonly Stack<TimingEditCommand> _undoStack = new();
+    private readonly TimingEditHistory _timingHistory = new();
     private string _activePlaybackBackend = "";
     private WaveOut? _audioOutput;
     private MediaFoundationReader? _audioReader;
@@ -146,7 +114,7 @@ public partial class TimelineEditor : UserControl
     private DragMode _dragMode;
     private bool _dragMoved;
     private int _dragOriginalEnd;
-    private int _dragOriginalSeparateFrame;
+    private TimingEditSnapshot _dragOriginalTiming;
     private int _dragOriginalStart;
     private Point _dragStartPoint;
     private CancellationTokenSource? _framePreviewCancellation;
@@ -333,7 +301,7 @@ public partial class TimelineEditor : UserControl
         _events.Clear();
         _eventHitRegions.Clear();
         ViewModel.ClearSelection();
-        _undoStack.Clear();
+        _timingHistory.Clear();
         UpdateUndoState();
         UpdateTimingDisplay();
         RenderTimeline();
@@ -341,23 +309,18 @@ public partial class TimelineEditor : UserControl
 
     public bool Undo()
     {
-        if (IsReadOnly || _undoStack.Count == 0)
+        if (IsReadOnly || _timingHistory.Undo() is not { } frameSet)
             return false;
 
-        var command = _undoStack.Pop();
-        _selection = command.Selection;
-        if (command.Selection.StartFrame != command.OldStartFrame ||
-            command.Selection.EndFrame != command.OldEndFrame)
-            command.Selection.SetFrameRange(command.OldStartFrame, command.OldEndFrame);
-        if (command.OldSeparateFrame is { } separateFrame &&
-            command.Selection.SeparateFrame != separateFrame)
-            command.Selection.SetSeparateFrame(separateFrame);
+        var selection = _events.First(item => ReferenceEquals(item.FrameSet, frameSet));
+        _selection = selection;
+        selection.TimingChanged();
         ViewModel.SetSelection(
-            command.Selection.EventNumber,
-            command.Selection.EventType,
-            command.Selection.Content,
-            command.Selection.AccentBrush,
-            command.Selection.HasTimingEdits);
+            selection.EventNumber,
+            selection.EventType,
+            selection.Content,
+            selection.AccentBrush,
+            selection.HasTimingEdits);
         CenterOnSelection();
         UpdateTimingDisplay();
         UpdateUndoState();
@@ -509,7 +472,7 @@ public partial class TimelineEditor : UserControl
 
         _dragOriginalStart = _selection.StartFrame;
         _dragOriginalEnd = _selection.EndFrame;
-        _dragOriginalSeparateFrame = _selection.SeparateFrame;
+        _dragOriginalTiming = TimingEditSnapshot.Capture(_selection.FrameSet);
         _dragAnchorFrame = PointToFrame(point.X);
         _dragStartPoint = point;
         _dragMoved = false;
@@ -619,25 +582,8 @@ public partial class TimelineEditor : UserControl
         var selection = _selection;
         var completedMode = _dragMode;
         _dragMode = DragMode.None;
-        if (selection != null &&
-            (_dragOriginalStart != selection.StartFrame ||
-             _dragOriginalEnd != selection.EndFrame ||
-             _dragOriginalSeparateFrame != selection.SeparateFrame))
-        {
-            _undoStack.Push(new TimingEditCommand(
-                selection,
-                _dragOriginalStart,
-                _dragOriginalEnd,
-                selection.StartFrame,
-                selection.EndFrame,
-                selection.FrameSet is DialogBaseFrameSet { SeparatorEnabled: true }
-                    ? _dragOriginalSeparateFrame
-                    : null,
-                selection.FrameSet is DialogBaseFrameSet { SeparatorEnabled: true }
-                    ? selection.SeparateFrame
-                    : null));
+        if (selection != null && _timingHistory.Record(selection.FrameSet, _dragOriginalTiming))
             UpdateUndoState();
-        }
 
         if (completedMode is DragMode.Start or DragMode.End or DragMode.Separator)
         {
@@ -959,19 +905,10 @@ public partial class TimelineEditor : UserControl
                         return;
                     }
 
-                    var oldFrame = _selection.SeparateFrame;
-                    _selection.SetSeparateFrame(oldFrame + delta);
-                    var newFrame = _selection.SeparateFrame;
-                    if (oldFrame == newFrame)
+                    var before = TimingEditSnapshot.Capture(_selection.FrameSet);
+                    _selection.SetSeparateFrame(_selection.SeparateFrame + delta);
+                    if (!_timingHistory.Record(_selection.FrameSet, before))
                         return;
-                    _undoStack.Push(new TimingEditCommand(
-                        _selection,
-                        _selection.StartFrame,
-                        _selection.EndFrame,
-                        _selection.StartFrame,
-                        _selection.EndFrame,
-                        oldFrame,
-                        newFrame));
                     UpdateUndoState();
                     UpdateTimingDisplay();
                     RenderTimeline();
@@ -1536,25 +1473,15 @@ public partial class TimelineEditor : UserControl
         if (_selection == null || IsReadOnly)
             return;
 
-        var oldStart = _selection.StartFrame;
-        var oldEnd = _selection.EndFrame;
-        var usesSeparator = _selection.FrameSet is DialogBaseFrameSet { SeparatorEnabled: true };
-        int? oldSeparateFrame = usesSeparator ? _selection.SeparateFrame : null;
-        if (oldStart == start && oldEnd == end)
+        var before = TimingEditSnapshot.Capture(_selection.FrameSet);
+        if (before.StartFrame == start && before.EndFrame == end)
         {
             UpdateTimingDisplay();
             return;
         }
 
         ApplyRangeCore(start, end);
-        _undoStack.Push(new TimingEditCommand(
-            _selection,
-            oldStart,
-            oldEnd,
-            start,
-            end,
-            oldSeparateFrame,
-            usesSeparator ? _selection.SeparateFrame : null));
+        _timingHistory.Record(_selection.FrameSet, before);
         UpdateUndoState();
     }
 
@@ -1700,7 +1627,7 @@ public partial class TimelineEditor : UserControl
     private void UpdateUndoState()
     {
         ViewModel.IsReadOnly = IsReadOnly;
-        ViewModel.UndoCount = _undoStack.Count;
+        ViewModel.UndoCount = _timingHistory.Count;
     }
 
     private void UpdateZoomText()
@@ -2360,15 +2287,6 @@ public partial class TimelineEditor : UserControl
         Playhead,
         Range
     }
-
-    private sealed record TimingEditCommand(
-        TimelineEventSelection Selection,
-        int OldStartFrame,
-        int OldEndFrame,
-        int NewStartFrame,
-        int NewEndFrame,
-        int? OldSeparateFrame = null,
-        int? NewSeparateFrame = null);
 
     private sealed record TimelineHitRegion(TimelineEventSelection Selection, Rect Bounds);
 

@@ -64,8 +64,7 @@ public class VideoProcessor : IDisposable
     private readonly IVideoCaptureSession? _captureSession;
     private readonly Config _config;
     private readonly ProcessingPerformanceMetrics _performanceMetrics = new();
-    private readonly IProcessingStatePersistence _persistence;
-    private readonly CoalescingProgressWriter _progressWriter;
+    private readonly ProcessingCheckpointSession _checkpoints;
     private readonly string _scriptPath;
     private readonly ProcessingStateMetadata _stateMetadata;
     private readonly string _translatePath;
@@ -73,15 +72,11 @@ public class VideoProcessor : IDisposable
     private BannerTimingRefiner? _bannerTimingRefiner;
     private int _consecutiveExceptionCount;
     private bool _disposed;
-    private bool _frameSetJustCompleted;
     private volatile bool _isProcessing;
     private long _lastFpsCallbackTime;
 
     // 回调节流
     private long _lastProgressCallbackTime;
-    private int _lastProgressSaveFrame;
-    private long _lastProgressSnapshotTimestamp;
-    private int _nextProgressSaveFrame = ProgressSavePolicy.InitialInterval;
 
     // 预览图像有界队列（长度 1，只保留最新帧）
     private Channel<(Mat Image, int FrameIndex)>? _previewChannel;
@@ -90,7 +85,6 @@ public class VideoProcessor : IDisposable
     private int _resumePreviousFrameIndex = -1;
 
     // 进度保存
-    private string? _saveKey;
 
     public VideoProcessor(
         Config config,
@@ -109,9 +103,7 @@ public class VideoProcessor : IDisposable
         IVideoCaptureFactory? captureFactory)
     {
         _config = config;
-        _persistence = persistence;
-        _progressWriter = new CoalescingProgressWriter(persistence.SaveProgress,
-            exception => Logger.Log($"保存处理进度失败: {exception.Message}", ExtLogLevel.Error));
+        _checkpoints = new ProcessingCheckpointSession(persistence, () => CaptureState(true));
         _videoPath = config.VideoFilePath;
         _scriptPath = config.ScriptFilePath;
         _translatePath = config.TranslateFilePath;
@@ -273,7 +265,7 @@ public class VideoProcessor : IDisposable
 
     public void EnableProgressSaving(string saveKey)
     {
-        _saveKey = saveKey;
+        _checkpoints.Enable(saveKey);
     }
 
     public ProcessingState CaptureState()
@@ -283,7 +275,7 @@ public class VideoProcessor : IDisposable
 
     private ProcessingState CaptureState(bool checkpoint)
     {
-        var blockedTimecodes = checkpoint && _persistence is IIncrementalCheckpointPersistence;
+        var blockedTimecodes = checkpoint && _checkpoints.SupportsIncrementalCheckpoints;
         if (!checkpoint) Creator?.FrameRate.ReleaseCheckpointTimecodeBlocks();
         return new ProcessingState
         {
@@ -339,9 +331,7 @@ public class VideoProcessor : IDisposable
                                      state.Marker?.SearchState?.PreviousSkippedFrameIndex == state.FrameIndex)
             ? state.FrameIndex
             : -1;
-        _lastProgressSaveFrame = state.FrameIndex;
         _processedFrameIndex = state.FrameIndex;
-        _nextProgressSaveFrame = ProgressSavePolicy.GetNextFrame(state.FrameIndex);
         Logger.Log($"处理进度恢复完成: 帧={state.FrameIndex}, 原停止原因={state.StopReason}");
     }
 
@@ -402,10 +392,7 @@ public class VideoProcessor : IDisposable
         _performanceMetrics.Reset();
         Creator?.CachePool.Metrics.Reset();
         if (Creator != null) Creator.CachePool.Metrics.Enabled = _config.PerformanceOptions.CollectDetailedMetrics;
-        _lastProgressSaveFrame = 0;
-        _lastProgressSnapshotTimestamp = Stopwatch.GetTimestamp();
-        _nextProgressSaveFrame = ProgressSavePolicy.InitialInterval;
-        _frameSetJustCompleted = false;
+        _checkpoints.Start();
 
         var cap = Capture;
         if (cap != null)
@@ -468,7 +455,7 @@ public class VideoProcessor : IDisposable
         }
         finally
         {
-            await WaitForProgressSaveAsync().ConfigureAwait(false);
+            await _checkpoints.DrainAsync().ConfigureAwait(false);
         }
     }
 
@@ -622,7 +609,7 @@ public class VideoProcessor : IDisposable
                 if (ContentMatcher is { Finished: false })
                 {
                     ContentMatcher.Process(matchFrame);
-                    TrySaveProgress(frameIndex);
+                    _checkpoints.OnFrameProcessed(frameIndex);
                     continue;
                 }
 
@@ -635,7 +622,7 @@ public class VideoProcessor : IDisposable
                     if (DialogMatcher.Set[dialogIndex].Finished)
                     {
                         Callbacks.OnNewDialog(DialogMatcher.Set[dialogIndex]);
-                        _frameSetJustCompleted = true;
+                        _checkpoints.OnEventCompleted();
                     }
                 }
                 else if (BannerMatcher is { Finished: true } && MarkerMatcher is { Finished: true })
@@ -661,7 +648,7 @@ public class VideoProcessor : IDisposable
                             Logger.Log($"地点动画边界复核失败，保留原识别区间: {exception.Message}", ExtLogLevel.Warning);
                         }
                         Callbacks.OnNewBanner(BannerMatcher.Set[bannerIndex]);
-                        _frameSetJustCompleted = true;
+                        _checkpoints.OnEventCompleted();
                     }
                 }
 
@@ -673,7 +660,7 @@ public class VideoProcessor : IDisposable
                     if (MarkerMatcher.Set[markerIndex].Finished)
                     {
                         Callbacks.OnNewMarker(MarkerMatcher.Set[markerIndex]);
-                        _frameSetJustCompleted = true;
+                        _checkpoints.OnEventCompleted();
                     }
                 }
 
@@ -686,7 +673,7 @@ public class VideoProcessor : IDisposable
                 // 定期保存进度
                 preloader?.Request(DialogMatcher.LastNotProcessedIndex(), BannerMatcher.LastNotProcessedIndex(),
                     MarkerMatcher.LastNotProcessedIndex());
-                TrySaveProgress(frameIndex);
+                _checkpoints.OnFrameProcessed(frameIndex);
             }
             catch (OperationCanceledException)
             {
@@ -744,16 +731,7 @@ public class VideoProcessor : IDisposable
         }
 
         var finalState = CaptureState();
-        WaitForProgressSave(); // Drain old writes before deleting a completed checkpoint.
-        if (_saveKey != null)
-        {
-            if (StopReason == ProcessStopReason.Completed)
-                _persistence.DeleteProgress(_saveKey);
-            else
-                QueueProgressSave(_saveKey, finalState);
-        }
-
-        WaitForProgressSave();
+        _checkpoints.FinalizeProgress(finalState);
 
         capture.Dispose();
         if (ReferenceEquals(Capture, capture))
@@ -768,28 +746,9 @@ public class VideoProcessor : IDisposable
             Logger.Log($"匹配诊断: {diagnostic.Matcher}[{diagnostic.TargetIndex}] " +
                        $"帧={diagnostic.FrameIndex}, {diagnostic.Reason}", ExtLogLevel.Warning);
 
-        if (StopReason == ProcessStopReason.Completed && ResultReport.CanExport)
-            _persistence.AddHistory(finalState);
+        _checkpoints.RecordHistory(finalState, ResultReport);
 
         return;
-
-        void TrySaveProgress(int frameIndex)
-        {
-            if (_saveKey == null) return;
-            var shouldSave = ProgressSavePolicy.ShouldSave(
-                frameIndex, _nextProgressSaveFrame, _lastProgressSaveFrame, _frameSetJustCompleted,
-                Stopwatch.GetElapsedTime(_lastProgressSnapshotTimestamp));
-            _frameSetJustCompleted = false;
-            if (shouldSave)
-            {
-                _lastProgressSaveFrame = frameIndex;
-                _nextProgressSaveFrame = ProgressSavePolicy.GetNextFrame(frameIndex);
-                _lastProgressSnapshotTimestamp = Stopwatch.GetTimestamp();
-                var snapshot = CaptureState(true);
-                var key = _saveKey;
-                QueueProgressSave(key, snapshot);
-            }
-        }
 
         bool MatchMarkerNow()
         {
@@ -847,30 +806,6 @@ public class VideoProcessor : IDisposable
                 Callbacks.OnFps(fps, eta);
                 _lastFpsCallbackTime = now;
             }
-        }
-    }
-
-    private void QueueProgressSave(string saveKey, ProcessingState state)
-    {
-        _progressWriter.Enqueue(saveKey, state);
-    }
-
-    private void WaitForProgressSave()
-    {
-        WaitForProgressSaveAsync().GetAwaiter().GetResult();
-    }
-
-    private async Task WaitForProgressSaveAsync()
-    {
-        var saveTask = _progressWriter.Completion;
-
-        try
-        {
-            await saveTask.ConfigureAwait(false);
-        }
-        catch (Exception e)
-        {
-            Logger.Log($"保存最终处理进度失败: {e.Message}", ExtLogLevel.Error);
         }
     }
 

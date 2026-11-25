@@ -39,11 +39,15 @@ public class VideoProcessorLifecycleTests
             if (forceChunks) IncrementalProgressStore.SaveChunked(path, checkpoint);
             else IncrementalProgressStore.Save(path, checkpoint);
             var loaded = IncrementalProgressStore.Load(path);
-            using var resumed = fixture.Create(new VideoProcessCallbacks { IsPreviewEnabled = () => false });
-            resumed.ApplyState(loaded);
-            resumed.StartProcess();
-            await resumed.WaitForCompletionAsync().WaitAsync(TimeSpan.FromSeconds(10));
-            Assert.Equal(JsonSerializer.Serialize(expected), JsonSerializer.Serialize(resumed.CaptureState()));
+            using var resumed = new SubtitleRecognitionSession(fixture.CreateConfig(),
+                new VideoProcessCallbacks { IsPreviewEnabled = () => false }, fixture, fixture);
+            resumed.Start("resume-test", loaded);
+            await resumed.WaitAsync().WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Equal(JsonSerializer.Serialize(expected),
+                JsonSerializer.Serialize(resumed.Processor.CaptureState()));
+            var result = resumed.CollectResult();
+            Assert.Equal(expected.StopReason, result.StopReason);
+            Assert.False(result.Report.CanExport);
         }
         finally
         {
@@ -407,9 +411,12 @@ public class VideoProcessorLifecycleTests
         public VideoProcessor Create(VideoProcessCallbacks callbacks, IVideoCaptureFactory? factory = null,
             RecognitionPerformanceOptions? options = null, IProcessingStatePersistence? persistence = null)
         {
-            return new VideoProcessor(new Config(VideoPath, ScriptPath, "", performanceOptions: options), callbacks,
+            return new VideoProcessor(CreateConfig(options), callbacks,
                 this,
                 persistence ?? this, factory);
         }
+
+        public Config CreateConfig(RecognitionPerformanceOptions? options = null) =>
+            new(VideoPath, ScriptPath, "", performanceOptions: options);
     }
 }

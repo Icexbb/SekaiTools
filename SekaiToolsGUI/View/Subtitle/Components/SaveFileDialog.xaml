@@ -10,7 +10,7 @@
     xmlns:layout="clr-namespace:SekaiToolsGUI.Control"
     layout:AdaptiveLayout.DialogPurpose="Workspace"
     xmlns:calcBinding="clr-namespace:CalcBinding;assembly=CalcBinding"
-    xmlns:subtitle="clr-namespace:SekaiToolsGUI.ViewModel.Subtitle"
+    xmlns:subtitle="clr-namespace:SekaiToolsGUI.ViewModel.Subtitle;assembly=SekaiToolsWorkbench"
     mc:Ignorable="d"
     ui:Design.Background="{DynamicResource ApplicationBackgroundBrush}"
     ui:Design.Foreground="{DynamicResource TextFillColorPrimaryBrush}"

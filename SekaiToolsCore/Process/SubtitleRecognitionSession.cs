@@ -1,0 +1,56 @@
+using SekaiToolsCore.Abstractions;
+using SekaiToolsCore.Process.Config;
+using SekaiToolsCore.Process.FrameSet;
+using SekaiToolsCore.Process.Model;
+
+namespace SekaiToolsCore.Process;
+
+public sealed record SubtitleRecognitionResult(
+    ProcessStopReason StopReason,
+    ProcessingResultReport Report,
+    List<DialogBaseFrameSet> Dialogs,
+    List<BannerBaseFrameSet> Banners,
+    List<MarkerBaseFrameSet> Markers);
+
+public sealed class SubtitleRecognitionSession(
+    Config.Config config,
+    VideoProcessCallbacks callbacks,
+    ITemplateResourceProvider resourceProvider,
+    IProcessingStatePersistence persistence,
+    IVideoCaptureFactory? captureFactory = null) : IDisposable
+{
+    public VideoProcessor Processor { get; } = new(config, callbacks, resourceProvider, persistence, captureFactory);
+
+    public void Start(string saveKey, ProcessingState? resumeState = null, Action? onRestored = null)
+    {
+        if (resumeState != null)
+        {
+            Processor.ApplyState(resumeState);
+            onRestored?.Invoke();
+        }
+
+        Processor.EnableProgressSaving(saveKey);
+        Processor.StartProcess();
+    }
+
+    public async Task WaitAsync(CancellationToken token = default)
+    {
+        using var cancellation = token.Register(Stop);
+        await Processor.WaitForCompletionAsync().ConfigureAwait(false);
+    }
+
+    public void Stop() => Processor.StopProcess();
+
+    public Task StopAsync() => Processor.StopProcessAsync();
+
+    public void Dispose() => Processor.Dispose();
+
+    public SubtitleRecognitionResult CollectResult()
+    {
+        List<DialogBaseFrameSet> dialogs = [];
+        List<BannerBaseFrameSet> banners = [];
+        List<MarkerBaseFrameSet> markers = [];
+        Processor.ReplayExportableCallbacks(dialogs.Add, banners.Add, markers.Add);
+        return new SubtitleRecognitionResult(Processor.StopReason, Processor.ResultReport, dialogs, banners, markers);
+    }
+}

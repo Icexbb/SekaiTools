@@ -2,11 +2,36 @@ using System.Drawing;
 using SekaiToolsBase.Story.StoryEvent;
 using SekaiToolsCore.Process.FrameSet;
 using SekaiToolsCore.Process.Model;
+using SekaiToolsCore.Timing;
 
 namespace SekaiTools.Tests;
 
 public class FrameSetTimingEditTests
 {
+    [Fact]
+    public void UndoRangeEdit_RestoresSeparatorClampedByEdit()
+    {
+        var set = new DialogBaseFrameSet(
+            new DialogStoryEvent(0, "测试", 1, "角色", false, false),
+            new FrameRate(10))
+        { SeparatorEnabled = true };
+        set.Add(11, Point.Empty);
+        set.Add(21, Point.Empty);
+        set.SetSeparator(18, 1);
+        var history = new TimingEditHistory();
+        var before = TimingEditSnapshot.Capture(set);
+
+        Assert.False(history.Record(set, before));
+        TimingEditSnapshot.SetRange(set, 10, 16);
+        Assert.Equal(15, set.Separate.SeparateFrame);
+        Assert.True(history.Record(set, before));
+
+        Assert.Same(set, history.Undo());
+        Assert.Equal(before, TimingEditSnapshot.Capture(set));
+        Assert.Equal(1, set.Separate.SeparatorContentIndex);
+        Assert.Null(history.Undo());
+    }
+
     [Fact]
     public void DialogRangeEdit_RebuildsFromOriginalMotionTrack()
     {

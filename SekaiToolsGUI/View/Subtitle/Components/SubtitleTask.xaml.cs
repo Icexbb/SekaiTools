@@ -98,7 +98,7 @@ public partial class SubtitleTask : UserControl
         {
             StartProcess(ProgressStore.GetSaveKey(ViewModel.VideoFilePath, ViewModel.ScriptFilePath,
                 ViewModel.TranslateFilePath), savedState);
-            if (VideoProcessor != null) await VideoProcessor.WaitForCompletionAsync();
+            if (_recognitionSession != null) await _recognitionSession.WaitAsync();
             await _resultQueue.FlushAsync();
         }
         finally
@@ -110,7 +110,7 @@ public partial class SubtitleTask : UserControl
     internal void RequestStop()
     {
         _timingCancellation?.Cancel();
-        VideoProcessor?.StopProcess();
+        _recognitionSession?.Stop();
     }
 
     internal async Task DisposeAsync()
@@ -141,7 +141,7 @@ public partial class SubtitleTask : UserControl
         var settings = _settings;
         try
         {
-            VideoProcessor?.Dispose();
+            _recognitionSession?.Dispose();
             var config = new Config(
                 state.VideoFilePath,
                 state.ScriptFilePath,
@@ -156,13 +156,14 @@ public partial class SubtitleTask : UserControl
             var resources = ResourceManager.Instance;
             var processor = await Task.Run(() =>
             {
-                var restored = new VideoProcessor(config, new VideoProcessCallbacks
+                var session = new SubtitleRecognitionSession(config, new VideoProcessCallbacks
                 {
                     OnNewDialog = LinePanel_AddDialogLine,
                     OnNewBanner = LinePanel_AddBannerLine,
                     OnNewMarker = LinePanel_AddMarkerLine
                 }, resources, ProcessingStatePersistence.Instance, captureFactory);
-                VideoProcessor = restored;
+                _recognitionSession = session;
+                var restored = session.Processor;
                 restored.ApplyState(state);
                 restored.ReplayExportableCallbacks(
                     LinePanel_AddDialogLine,
@@ -246,11 +247,11 @@ public partial class SubtitleTask : UserControl
     private async Task ReleaseProcessorAsync()
     {
         _timingResult = null;
-        var processor = VideoProcessor;
-        if (processor == null) return;
+        var session = _recognitionSession;
+        if (session == null) return;
         try
         {
-            await processor.StopProcessAsync();
+            await session.StopAsync();
             await _resultQueue.FlushAsync();
         }
         catch (Exception exception)
@@ -259,10 +260,10 @@ public partial class SubtitleTask : UserControl
         }
         finally
         {
-            processor.Dispose();
-            VideoProcessor = null;
+            session.Dispose();
+            _recognitionSession = null;
             // Do not retain the disposed task graph across the reset's GC await.
-            processor = null;
+            session = null;
         }
     }
 
@@ -540,7 +541,8 @@ public partial class SubtitleTask
     private CancellationTokenSource? TokenSource { get; } = new();
     private CancellationToken CancellationToken => TokenSource!.Token;
 
-    private VideoProcessor? VideoProcessor { get; set; }
+    private SubtitleRecognitionSession? _recognitionSession;
+    private VideoProcessor? VideoProcessor => _recognitionSession?.Processor;
 
     internal static async Task EnsureResourcesAsync()
     {
@@ -571,7 +573,7 @@ public partial class SubtitleTask
     private void StopProcess()
     {
         _timingCancellation?.Cancel();
-        VideoProcessor?.StopProcess();
+        _recognitionSession?.Stop();
     }
 
     private static string BuildStaffLineText(SaveFileDialogModel model)
@@ -611,30 +613,30 @@ public partial class SubtitleTask
 
     private SekaiToolsBase.SubStationAlpha.Subtitle GenerateSubtitle(ExportStyleConfig exportStyleConfig)
     {
-        List<BannerBaseFrameSet> bannerFrameSets = [];
-        List<DialogBaseFrameSet> dialogFrameSets = [];
-        List<MarkerBaseFrameSet> markerFrameSets = [];
-        foreach (var child in ProcessView.LinePanel.Children)
-            switch (child)
-            {
-                case DialogLine dialogLine:
-                    var set = dialogLine.ViewModel.Set;
-                    set.Data.BodyTranslated = set.Data.BodyTranslated.Replace("…", "..."); // 修正省略号
-                    dialogFrameSets.Add(dialogLine.ViewModel.Set);
-                    break;
-                case BannerLine bannerLine:
-                    bannerFrameSets.Add(bannerLine.ViewModel.Set);
-                    break;
-                case MarkerLine markerLine:
-                    markerFrameSets.Add(markerLine.ViewModel.Set);
-                    break;
-            }
-
         if (ViewModel.IsTimingOnly && _timingResult != null)
+        {
+            var dialogs = _timingResult.Dialogs.OrderBy(set => set.Data.EffectiveStoryIndex).ToList();
+            NormalizeDialogText(dialogs);
             return TimingSubtitleExporter.Make(_timingResult.Video.Resolution, ViewModel.VideoFilePath,
-                dialogFrameSets, _settings.GetStyleFontConfig(), exportStyleConfig);
-        if (VideoProcessor == null) throw new NullReferenceException();
-        return VideoProcessor.GenerateSubtitle(bannerFrameSets, dialogFrameSets, markerFrameSets, exportStyleConfig);
+                dialogs, _settings.GetStyleFontConfig(), exportStyleConfig);
+        }
+
+        var session = _recognitionSession ?? throw new InvalidOperationException("没有可导出的识别任务");
+        var result = session.CollectResult();
+        if (!result.Report.CanExport)
+            throw new InvalidOperationException("没有可导出的字幕事件");
+
+        NormalizeDialogText(result.Dialogs);
+        return session.Processor.GenerateSubtitle(
+            result.Banners.OrderBy(set => set.Data.EffectiveStoryIndex).ToList(),
+            result.Dialogs.OrderBy(set => set.Data.EffectiveStoryIndex).ToList(),
+            result.Markers.OrderBy(set => set.Data.EffectiveStoryIndex).ToList(), exportStyleConfig);
+    }
+
+    private static void NormalizeDialogText(IEnumerable<DialogBaseFrameSet> dialogs)
+    {
+        foreach (var dialog in dialogs)
+            dialog.Data.BodyTranslated = dialog.Data.BodyTranslated.Replace("…", "...");
     }
 
     private MatchingThreshold GetMatchingThreshold()
@@ -689,9 +691,9 @@ public partial class SubtitleTask
             $"开始处理: 视频={ViewModel.VideoFilePath}, 剧本={ViewModel.ScriptFilePath}, 翻译={ViewModel.TranslateFilePath}");
         try
         {
-            VideoProcessor?.Dispose();
+            _recognitionSession?.Dispose();
             ViewModel.IsRunning = true;
-            VideoProcessor = new VideoProcessor(new Config(
+            var session = new SubtitleRecognitionSession(new Config(
                     ViewModel.VideoFilePath,
                     ViewModel.ScriptFilePath,
                     ViewModel.TranslateFilePath,
@@ -837,20 +839,15 @@ public partial class SubtitleTask
                 GetCaptureFactoryForSettings(resumeState, _settings)
             );
 
+            _recognitionSession = session;
             SetTimelineVideoDuration();
-            if (resumeState != null)
-            {
-                VideoProcessor.ApplyState(resumeState);
-                VideoProcessor.ReplayFinishedCallbacks(
-                    LinePanel_AddDialogLine,
-                    LinePanel_AddBannerLine,
-                    LinePanel_AddMarkerLine);
-            }
-
-            VideoProcessor.EnableProgressSaving(saveKey);
             ReleaseSubtitlePowerRequest();
             _subtitlePowerRequest = SystemPowerRequest.Acquire("SekaiTools 正在识别字幕");
-            VideoProcessor.StartProcess();
+            session.Start(saveKey, resumeState, () =>
+                session.Processor.ReplayFinishedCallbacks(
+                    LinePanel_AddDialogLine,
+                    LinePanel_AddBannerLine,
+                    LinePanel_AddMarkerLine));
         }
         catch (Exception ex)
         {

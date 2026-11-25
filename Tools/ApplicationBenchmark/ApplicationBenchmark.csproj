@@ -10,6 +10,6 @@
     <ProjectReference Include="../../SekaiToolsCore/SekaiToolsCore.csproj" />
     <ProjectReference Include="../../SekaiToolsInfrastructure/SekaiToolsInfrastructure.csproj" />
     <PackageReference Include="Emgu.CV.Wpf" Version="5.0.0.6584" />
-    <Compile Include="../../SekaiToolsGUI/Service/SequentialTaskQueue.cs" Link="SequentialTaskQueue.cs" />
+    <ProjectReference Include="../../SekaiToolsWorkbench/SekaiToolsWorkbench.csproj" />
   </ItemGroup>
 </Project>

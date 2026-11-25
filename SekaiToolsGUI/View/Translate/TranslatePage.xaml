@@ -6,7 +6,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              xmlns:components="clr-namespace:SekaiToolsGUI.View.Translate.Components"
-             xmlns:translate="clr-namespace:SekaiToolsGUI.ViewModel.Translate"
+             xmlns:translate="clr-namespace:SekaiToolsGUI.ViewModel.Translate;assembly=SekaiToolsWorkbench"
              xmlns:c="clr-namespace:CalcBinding;assembly=CalcBinding"
              xmlns:control="clr-namespace:SekaiToolsGUI.Control"
              mc:Ignorable="d"

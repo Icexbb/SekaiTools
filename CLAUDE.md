@@ -63,6 +63,7 @@ pwsh -NoProfile -File Tools/RunUITests.ps1
 | **SekaiDataFetch** | net10.0 | 从远程 API 下载并缓存游戏剧本数据 |
 | **SekaiToolsInfrastructure** | net10.0 | 模板资源下载校验、进度与历史文件存储 |
 | **SekaiToolsGUI** | net10.0-windows (WPF) | WPF 组合根、导航、ViewModel 与 Windows 集成 |
+| **SekaiToolsWorkbench** | net10.0 | 无 WPF 依赖的工作台模型与顺序任务队列 |
 | **Updater** | net10.0-windows (WPF) | 独立更新程序，由 GUI 发布目标构建和复制 |
 | **SekaiTools.Tests** | net10.0 | 非 UI 项目的单元与兼容性测试 |
 | **SekaiTools.UITests** | net10.0-windows (x64) | 进程外 FlaUI/UIA3 测试、隔离桌面运行与失败诊断 |

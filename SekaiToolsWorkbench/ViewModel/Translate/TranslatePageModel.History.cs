@@ -3,22 +3,19 @@ using SekaiToolsBase.GameScript;
 using SekaiToolsBase.Story;
 using SekaiToolsBase.Story.StoryEvent;
 using SekaiToolsBase.Story.Translation;
+using Change = SekaiToolsBase.Story.Translation.TranslationEditHistory<SekaiToolsGUI.ViewModel.Translate.TranslatePageModel.EditValue>.Change;
 
 namespace SekaiToolsGUI.ViewModel.Translate;
 
 public partial class TranslatePageModel
 {
-    private readonly Stack<Change[]> _redo = [];
-    private readonly List<Change[]> _undo = [];
-    private EditValue[] _currentValues = [];
+    private readonly TranslationEditHistory<EditValue> _history = new();
     private TranslateItemModel? _editingItem;
-    private long _lastTypingTime;
-    private bool _mergeTyping;
     private bool _restoringHistory;
     private EditValue[] _savedValues = [];
 
-    public bool CanUndo => _undo.Count > 0;
-    public bool CanRedo => _redo.Count > 0;
+    public bool CanUndo => _history.CanUndo;
+    public bool CanRedo => _history.CanRedo;
 
     public GameScript? DraftScript => _loadedScript;
 
@@ -54,7 +51,7 @@ public partial class TranslatePageModel
 
     public void BreakEditGroup()
     {
-        _mergeTyping = false;
+        _history.BreakGroup();
     }
 
     public event EventHandler? ContentChanged;
@@ -77,9 +74,7 @@ public partial class TranslatePageModel
     private void ResetHistory()
     {
         EndTextEdit();
-        _undo.Clear();
-        _redo.Clear();
-        _currentValues = ReadValues();
+        _history.Reset(ReadValues());
         NotifyHistory();
     }
 
@@ -90,65 +85,27 @@ public partial class TranslatePageModel
 
     private void RecordEdit()
     {
-        if (_restoringHistory) return;
-        var next = ReadValues();
-        var changes = next.Select((value, index) => new Change(index, _currentValues[index], value))
-            .Where(change => change.Before != change.After).ToArray();
-        if (changes.Length == 0) return;
-        var now = Environment.TickCount64;
-        var groupRemains = true;
-        if (_editingItem != null && _mergeTyping && now - _lastTypingTime < 1500 && _undo.Count > 0)
-        {
-            var merged = _undo[^1].ToDictionary(change => change.Index);
-            foreach (var change in changes)
-                merged[change.Index] = merged.TryGetValue(change.Index, out var previous)
-                    ? new Change(change.Index, previous.Before, change.After)
-                    : change;
-            _undo[^1] = merged.Values.Where(change => change.Before != change.After).ToArray();
-            if (_undo[^1].Length == 0)
-            {
-                _undo.RemoveAt(_undo.Count - 1);
-                groupRemains = false;
-            }
-        }
-        else
-        {
-            _undo.Add(changes);
-        }
-
-        if (_undo.Count > 500) _undo.RemoveAt(0);
-        _mergeTyping = groupRemains && _editingItem != null && _undo.Count > 0;
-        _lastTypingTime = now;
-        _redo.Clear();
-        _currentValues = next;
+        if (_restoringHistory || !_history.Record(ReadValues(), _editingItem != null, Environment.TickCount64))
+            return;
         FinishEdit();
         LastEditFeedback = string.Empty;
     }
 
     public void Undo()
     {
-        BreakEditGroup();
-        if (!CanUndo) return;
-        var changes = _undo[^1];
-        _undo.RemoveAt(_undo.Count - 1);
-        ApplyChanges(changes, false);
-        _redo.Push(changes);
+        if (!_history.Undo(changes => ApplyChanges(changes, false))) return;
         FinishEdit();
         LastEditFeedback = "已撤销上一步修改。";
     }
 
     public void Redo()
     {
-        BreakEditGroup();
-        if (!CanRedo) return;
-        var changes = _redo.Pop();
-        ApplyChanges(changes, true);
-        _undo.Add(changes);
+        if (!_history.Redo(changes => ApplyChanges(changes, true))) return;
         FinishEdit();
         LastEditFeedback = "已重做上一步修改。";
     }
 
-    private void ApplyChanges(Change[] changes, bool forward)
+    private EditValue[] ApplyChanges(Change[] changes, bool forward)
     {
         var items = EditableItems().ToArray();
         _restoringHistory = true;
@@ -168,12 +125,12 @@ public partial class TranslatePageModel
             _restoringHistory = false;
         }
 
-        _currentValues = ReadValues();
+        return ReadValues();
     }
 
     private void FinishEdit()
     {
-        IsDirty = !_currentValues.SequenceEqual(_savedValues);
+        IsDirty = !ReadValues().SequenceEqual(_savedValues);
         MarkDraftPending();
         NotifyProgress();
         NotifyHistory();
@@ -213,6 +170,4 @@ public partial class TranslatePageModel
     }
 
     public sealed record EditValue(string Text, bool PreserveEmpty);
-
-    private sealed record Change(int Index, EditValue Before, EditValue After);
 }

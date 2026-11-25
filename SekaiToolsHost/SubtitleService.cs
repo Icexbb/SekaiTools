@@ -1,4 +1,5 @@
 using SekaiToolsCore;
+using SekaiToolsCore.Process;
 using SekaiToolsCore.Process.Config;
 using SekaiToolsCore.Process.FrameSet;
 using SekaiToolsInfrastructure.Persistence;
@@ -35,30 +36,26 @@ public static class SubtitleService
             OnFps = (fps, eta) => progress(new { fps, etaSeconds = eta.TotalSeconds }),
             OnException = error => progress(new { warning = error.Message })
         };
-        using var processor = new VideoProcessor(config, callbacks, ResourceManager.Instance,
+        using var session = new SubtitleRecognitionSession(config, callbacks, ResourceManager.Instance,
             SubtitleQueueProcessingStatePersistence.Instance);
+        var processor = session.Processor;
         var key = ProgressStore.GetSaveKey(args.Video, args.Script, args.Translation);
+        ProcessingState? resumeState = null;
         if (args.Resume)
         {
             var saved = SubtitleQueueProgressStore.EnumerateProgressFiles()
                 .FirstOrDefault(entry => entry.SaveKey == key);
             if (saved.State == null) throw new InvalidDataException("未找到匹配的未完成进度");
-            processor.ApplyState(saved.State);
+            resumeState = saved.State;
         }
 
-        processor.EnableProgressSaving(key);
-        using var cancellation = token.Register(processor.StopProcess);
         token.ThrowIfCancellationRequested();
-        processor.StartProcess();
-        // Close the small race between the pre-start check and StartProcess resetting its token.
-        if (token.IsCancellationRequested) processor.StopProcess();
-        await processor.WaitForCompletionAsync();
+        session.Start(key, resumeState);
+        await session.WaitAsync(token);
         if (token.IsCancellationRequested)
             return new { canceled = true, stopReason = processor.StopReason.ToString(), saveKey = key };
-        List<DialogBaseFrameSet> dialogs = [];
-        List<BannerBaseFrameSet> banners = [];
-        List<MarkerBaseFrameSet> markers = [];
-        processor.ReplayExportableCallbacks(dialogs.Add, banners.Add, markers.Add);
+        var result = session.CollectResult();
+        if (!result.Report.CanExport) throw new InvalidDataException($"没有可导出的结果：{result.StopReason}");
         var rows = new List<TimingRow>();
 
         void Add(BaseFrameSet set, string kind, int index, string content)
@@ -67,16 +64,16 @@ public static class SubtitleService
                 content, set.StartIndex(), set.EndIndex(), set.StartTime(), set.EndTime()));
         }
 
-        foreach (var set in dialogs) Add(set, "Dialog", set.Data.Index, set.Data.FinalContent);
-        foreach (var set in banners) Add(set, "Banner", set.Data.Index, set.Data.FinalContent);
-        foreach (var set in markers) Add(set, "Marker", set.Data.Index, set.Data.FinalContent);
-        if (rows.Count == 0) throw new InvalidDataException($"没有可导出的结果：{processor.StopReason}");
-        Protocol.AtomicWrite(args.Output, processor.GenerateSubtitle(banners, dialogs, markers).ToString());
+        foreach (var set in result.Dialogs) Add(set, "Dialog", set.Data.Index, set.Data.FinalContent);
+        foreach (var set in result.Banners) Add(set, "Banner", set.Data.Index, set.Data.FinalContent);
+        foreach (var set in result.Markers) Add(set, "Marker", set.Data.Index, set.Data.FinalContent);
+        Protocol.AtomicWrite(args.Output,
+            processor.GenerateSubtitle(result.Banners, result.Dialogs, result.Markers).ToString());
         return new
         {
             canceled = false,
-            stopReason = processor.StopReason.ToString(),
-            summary = processor.ResultReport.Summary,
+            stopReason = result.StopReason.ToString(),
+            summary = result.Report.Summary,
             output = args.Output,
             rows
         };

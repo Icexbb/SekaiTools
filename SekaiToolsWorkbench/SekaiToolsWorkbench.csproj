@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\SekaiDataFetch\SekaiDataFetch.csproj"/>
+        <ProjectReference Include="..\SekaiToolsBase\SekaiToolsBase.csproj"/>
+        <ProjectReference Include="..\SekaiToolsConfiguration\SekaiToolsConfiguration.csproj"/>
+        <ProjectReference Include="..\SekaiToolsCore\SekaiToolsCore.csproj"/>
+    </ItemGroup>
+
+</Project>

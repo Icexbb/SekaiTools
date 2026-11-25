@@ -35,6 +35,7 @@
 
     <ItemGroup>
         <Compile Include="..\Updater\UpdatePaths.cs;..\Updater\UpdatePackage.cs;..\Updater\UpdateHandoff.cs" LinkBase="Update"/>
+        <ProjectReference Include="..\SekaiToolsWorkbench\SekaiToolsWorkbench.csproj"/>
         <ProjectReference Include="..\SekaiDataFetch\SekaiDataFetch.csproj"/>
         <ProjectReference Include="..\SekaiToolsCore\SekaiToolsCore.csproj"/>
         <ProjectReference Include="..\SekaiToolsInfrastructure\SekaiToolsInfrastructure.csproj"/>

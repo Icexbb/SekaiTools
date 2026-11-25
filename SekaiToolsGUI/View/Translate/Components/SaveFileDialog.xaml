@@ -9,7 +9,7 @@
     xmlns:layout="clr-namespace:SekaiToolsGUI.Control"
     layout:AdaptiveLayout.DialogPurpose="TranslationExport"
     xmlns:components="clr-namespace:SekaiToolsGUI.View.Translate.Components"
-    xmlns:subtitle="clr-namespace:SekaiToolsGUI.ViewModel.Subtitle"
+    xmlns:subtitle="clr-namespace:SekaiToolsGUI.ViewModel.Subtitle;assembly=SekaiToolsWorkbench"
     mc:Ignorable="d"
     ui:Design.Background="{DynamicResource ApplicationBackgroundBrush}"
     ui:Design.Foreground="{DynamicResource TextFillColorPrimaryBrush}"

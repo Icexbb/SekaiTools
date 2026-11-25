@@ -81,4 +81,4 @@ v1 不校验 `ScenarioId` 或文件名，仅凭顺序、数量和类型无法识
 | 调整条目顺序 | 会改变对应关系 | 可移动完整条目，保留编号 |
 | 效果中的全角冒号 | 会误解析为对话 | 作为普通正文保留 |
 
-当前实现依据：[旧格式加载及匹配](../SekaiToolsBase/Story/Translation/TranslationData.cs)、[正文规范化](../SekaiToolsBase/Story/Translation/TranslationText.cs) 和 [编辑器导出](../SekaiToolsGUI/ViewModel/Translate/TranslatePageModel.cs)。
+当前实现依据：[旧格式加载及匹配](../SekaiToolsBase/Story/Translation/TranslationData.cs)、[正文规范化](../SekaiToolsBase/Story/Translation/TranslationText.cs) 和 [编辑器导出](../SekaiToolsWorkbench/ViewModel/Translate/TranslatePageModel.cs)。
