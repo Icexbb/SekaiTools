@@ -2,14 +2,62 @@ using System.Drawing;
 using Emgu.CV;
 using Emgu.CV.CvEnum;
 using Emgu.CV.Structure;
+using SekaiToolsCore.Abstractions;
 using SekaiToolsCore.Match.TemplateMatcher;
 using SekaiToolsCore.Process;
 using SekaiToolsCore.Process.Config;
+using SekaiToolsCore.Process.Model;
 
 namespace SekaiTools.Tests;
 
 public class BufferedVideoReaderTests
 {
+    [Fact]
+    public void TemplateManagerLoadsMenuFromUnicodePathWithSpaces()
+    {
+        var directory = Directory.CreateTempSubdirectory("SekaiTools 模板 & preview ");
+        var path = Path.Combine(directory.FullName, "菜单 🎬 #1.png");
+        try
+        {
+            using var image = new Mat(16, 16, DepthType.Cv8U, 4);
+            image.SetTo(new MCvScalar(10, 20, 30, 255));
+            File.WriteAllBytes(path, CvInvoke.Imencode(".png", image));
+            using var manager = new TemplateManager(new Size(160, 90), new MenuResourceProvider(path));
+            var menu = manager.GetMenuSign();
+            Assert.Equal(4, menu.NumberOfChannels);
+            Assert.Equal(255, CvInvoke.Mean(menu).V3);
+        }
+        finally
+        {
+            File.Delete(path);
+            directory.Delete();
+        }
+    }
+
+    [Fact]
+    public void VideoInfoReadsVideoFromUnicodePathWithSpaces()
+    {
+        using var video = new VideoFixture();
+        var directory = Directory.CreateTempSubdirectory("SekaiTools 视频 & preview ");
+        var path = Path.Combine(directory.FullName, "片段 🎬 #1.avi");
+        try
+        {
+            File.Copy(video.Path, path);
+            var info = new VideoInfo(path);
+            Assert.Equal(new Size(160, 90), info.Resolution);
+            Assert.Equal(8, info.FrameCount);
+            using var capture = new VideoCapture(path);
+            Assert.True(capture.IsOpened);
+            using var frame = capture.QueryFrame();
+            Assert.Equal(new Size(160, 90), frame.Size);
+        }
+        finally
+        {
+            File.Delete(path);
+            directory.Delete();
+        }
+    }
+
     [Theory]
     [InlineData(2, 0)]
     [InlineData(16, 0)]
@@ -141,6 +189,11 @@ public class BufferedVideoReaderTests
         Assert.Same(first, second);
         Assert.Equal(pointer, second.DataPointer);
         Assert.Equal(80, CvInvoke.Mean(second).V0);
+    }
+
+    private sealed class MenuResourceProvider(string path) : ITemplateResourceProvider
+    {
+        public string GetVideoProcessResourcePath(string fileName) => path;
     }
 
     private sealed class VideoFixture : IDisposable

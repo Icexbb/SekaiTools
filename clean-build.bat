@@ -1,5 +1,5 @@
 @echo off
-setlocal
+setlocal DisableDelayedExpansion
 where pwsh >nul 2>nul
 if errorlevel 1 (
     echo PowerShell 7 ^(pwsh^) is required. Install it and try again.
