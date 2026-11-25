@@ -189,8 +189,17 @@ public class SubtitlePageModel : ViewModelBase
 
     public bool CanPreviewLine => CanEditLine && !IsHistory;
 
-    public bool CanOutput => (IsFinished || IsCanceled || IsPartial) &&
-                             (DialogCurrent > 0 || BannerCurrent > 0 || MarkerCurrent > 0);
+    internal bool HasExportableResult
+    {
+        get => GetProperty(false);
+        set
+        {
+            SetProperty(value);
+            OnPropertyChanged(nameof(CanOutput));
+        }
+    }
+
+    public bool CanOutput => (IsFinished || IsCanceled || IsPartial) && HasExportableResult;
     public bool CanReset => IsFinished || IsCanceled || IsPartial || IsFailed;
     public bool CanStop => IsRunning && !IsCanceling;
 
@@ -295,11 +304,7 @@ public class SubtitlePageModel : ViewModelBase
     public int DialogCurrent
     {
         get => GetProperty(0);
-        set
-        {
-            SetProperty(value);
-            OnPropertyChanged(nameof(CanOutput));
-        }
+        set => SetProperty(value);
     }
 
     public int BannerTotal
@@ -311,11 +316,7 @@ public class SubtitlePageModel : ViewModelBase
     public int BannerCurrent
     {
         get => GetProperty(0);
-        set
-        {
-            SetProperty(value);
-            OnPropertyChanged(nameof(CanOutput));
-        }
+        set => SetProperty(value);
     }
 
     public int MarkerTotal
@@ -327,11 +328,7 @@ public class SubtitlePageModel : ViewModelBase
     public int MarkerCurrent
     {
         get => GetProperty(0);
-        set
-        {
-            SetProperty(value);
-            OnPropertyChanged(nameof(CanOutput));
-        }
+        set => SetProperty(value);
     }
 
     private static ImageSource CreateEmptyFramePreview()
@@ -365,6 +362,7 @@ public class SubtitlePageModel : ViewModelBase
 
     public void Reset()
     {
+        HasExportableResult = false;
         VideoFilePath = "";
         ScriptFilePath = "";
         TranslateFilePath = "";

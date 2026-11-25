@@ -18,6 +18,52 @@ public class VideoProcessorLifecycleTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public void RestoringFinishedDialogsExcludesMissingEvents(bool hasRecognizedDialog)
+    {
+        using var fixture = new Fixture(script: new GameScript
+        {
+            TalkData = [new Talk("", "缺失对白", 0), new Talk("", "后续对白", 0)],
+            Snippets = [new Snippet { Action = 1 }, new Snippet { Action = 1 }],
+            SpecialEffectData = []
+        });
+        using var session = new SubtitleRecognitionSession(fixture.CreateConfig(), new VideoProcessCallbacks(),
+            fixture, fixture);
+        var processor = session.Processor;
+        var initial = processor.CaptureState();
+        processor.ApplyState(new ProcessingState
+        {
+            Metadata = initial.Metadata,
+            VideoFilePath = initial.VideoFilePath,
+            ScriptFilePath = initial.ScriptFilePath,
+            TranslateFilePath = initial.TranslateFilePath,
+            FrameIndex = 2,
+            StopReason = ProcessStopReason.Canceled,
+            Dialog = new DialogMatcherStateDto
+            {
+                FrameSets =
+                [
+                    new DialogFrameSetDto { Finished = true },
+                    new DialogFrameSetDto
+                    {
+                        Finished = true,
+                        Frames = hasRecognizedDialog ? [new FrameResultDto(1, 10, 10)] : []
+                    }
+                ]
+            }
+        });
+
+        List<int> replayed = [];
+        processor.ReplayFinishedCallbacks(dialog => replayed.Add(dialog.Data.Index), _ => { }, _ => { });
+        var result = session.CollectResult();
+
+        Assert.Equal(hasRecognizedDialog, result.Report.CanExport);
+        Assert.Equal(result.Dialogs.Select(dialog => dialog.Data.Index), replayed);
+        Assert.Equal(hasRecognizedDialog ? 1 : 0, replayed.Count);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task DiskCheckpointRestoresRealDecoderStateWithoutChangingResult(bool forceChunks)
     {
         using var fixture = new Fixture();
@@ -352,7 +398,7 @@ public class VideoProcessorLifecycleTests
         private readonly string _directory =
             Path.Combine(Path.GetTempPath(), "SekaiTools-lifecycle-" + Guid.NewGuid().ToString("N"));
 
-        public Fixture(bool encodeFrameIndex = false)
+        public Fixture(bool encodeFrameIndex = false, GameScript? script = null)
         {
             Directory.CreateDirectory(_directory);
             using (var frame = new Mat(90, 160, DepthType.Cv8U, 3))
@@ -376,7 +422,8 @@ public class VideoProcessorLifecycleTests
             }
 
             File.WriteAllText(ScriptPath,
-                JsonSerializer.Serialize(new GameScript { Snippets = [], TalkData = [], SpecialEffectData = [] }));
+                JsonSerializer.Serialize(script ?? new GameScript
+                { Snippets = [], TalkData = [], SpecialEffectData = [] }));
         }
 
         private string VideoPath => Path.Combine(_directory, "input.avi");

@@ -14,6 +14,7 @@ public partial class SubtitleTask
 
     private async Task RunTimingOnlyAsync()
     {
+        ViewModel.HasExportableResult = false;
         if (!File.Exists(ViewModel.VideoFilePath)) throw new FileNotFoundException("视频文件不存在");
         using var source = new CancellationTokenSource();
         using var power = SystemPowerRequest.Acquire("SekaiTools 正在识别纯视频时间轴");
@@ -36,6 +37,7 @@ public partial class SubtitleTask
             if (!_timingResult.Canceled && _timingResult.Dialogs.Count == 0)
                 throw new InvalidDataException("未检测到对白。当前实验模式仅支持常规游戏对话框，请检查视频画面布局。");
             ViewModel.DialogTotal = _timingResult.Dialogs.Count;
+            ViewModel.HasExportableResult = _timingResult.Dialogs.Any(set => !set.IsEmpty());
             ViewModel.IsCanceled = _timingResult.Canceled;
             ViewModel.IsFinished = !_timingResult.Canceled;
             ViewModel.Progress = _timingResult.Canceled ? ViewModel.Progress : 1;

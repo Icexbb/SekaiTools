@@ -341,13 +341,13 @@ public class VideoProcessor : IDisposable
         Action<MarkerBaseFrameSet> onMarker)
     {
         if (DialogMatcher != null)
-            foreach (var d in DialogMatcher.Set.Where(d => d.Finished))
+            foreach (var d in DialogMatcher.Set.Where(d => d.Finished && !d.IsEmpty()))
                 onDialog(d);
         if (BannerMatcher != null)
-            foreach (var b in BannerMatcher.Set.Where(b => b.Finished))
+            foreach (var b in BannerMatcher.Set.Where(b => b.Finished && !b.IsEmpty()))
                 onBanner(b);
         if (MarkerMatcher != null)
-            foreach (var m in MarkerMatcher.Set.Where(m => m.Finished))
+            foreach (var m in MarkerMatcher.Set.Where(m => m.Finished && !m.IsEmpty()))
                 onMarker(m);
     }
 

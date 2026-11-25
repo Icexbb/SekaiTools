@@ -138,6 +138,7 @@ public partial class SubtitleTask : UserControl
 
     internal async Task LoadHistoryStateAsync(ProcessingState state)
     {
+        ViewModel.HasExportableResult = false;
         var settings = _settings;
         try
         {
@@ -179,6 +180,7 @@ public partial class SubtitleTask : UserControl
             ViewModel.MarkerTotal = processor.ContentLength.Marker;
             ViewModel.HasNotStarted = false;
             var resultReport = processor.ResultReport;
+            ViewModel.HasExportableResult = resultReport.CanExport;
             var isPartial = resultReport.Outcome != ProcessingOutcome.Complete || !resultReport.CanExport;
             ViewModel.IsFinished = !isPartial;
             ViewModel.IsCanceled = state.StopReason == ProcessStopReason.Canceled;
@@ -303,6 +305,7 @@ public partial class SubtitleTask : UserControl
 
     private void LinePanel_AddDialogLine(DialogBaseFrameSet set)
     {
+        if (set.IsEmpty()) return;
         _resultQueue.Enqueue(() =>
         {
             var needScroll = Math.Abs(ProcessView.LineViewer.ScrollableHeight - ProcessView.LineViewer.VerticalOffset) <
@@ -345,6 +348,7 @@ public partial class SubtitleTask : UserControl
 
     private void LinePanel_AddBannerLine(BannerBaseFrameSet set)
     {
+        if (set.IsEmpty()) return;
         _resultQueue.Enqueue(() =>
         {
             var needScroll = Math.Abs(ProcessView.LineViewer.ScrollableHeight - ProcessView.LineViewer.VerticalOffset) <
@@ -380,6 +384,7 @@ public partial class SubtitleTask : UserControl
 
     private void LinePanel_AddMarkerLine(MarkerBaseFrameSet set)
     {
+        if (set.IsEmpty()) return;
         _resultQueue.Enqueue(() =>
         {
             var needScroll = Math.Abs(ProcessView.LineViewer.ScrollableHeight - ProcessView.LineViewer.VerticalOffset) <
@@ -685,6 +690,10 @@ public partial class SubtitleTask
 
     private void StartProcess(string saveKey, ProcessingState? resumeState)
     {
+        ViewModel.HasExportableResult = false;
+        ViewModel.DialogCurrent = 0;
+        ViewModel.BannerCurrent = 0;
+        ViewModel.MarkerCurrent = 0;
         var settings = _settings;
 
         Logger.Log(
@@ -714,6 +723,7 @@ public partial class SubtitleTask
                             ViewModel.IsCanceling = false;
                             var stopReason = VideoProcessor?.StopReason;
                             var resultReport = VideoProcessor?.ResultReport;
+                            ViewModel.HasExportableResult = resultReport?.CanExport == true;
                             if (stopReason == ProcessStopReason.Canceled)
                             {
                                 ViewModel.IsCanceled = true;
@@ -782,11 +792,8 @@ public partial class SubtitleTask
                             if (contentLength != null)
                             {
                                 ViewModel.DialogTotal = contentLength.Dialog;
-                                ViewModel.DialogCurrent = 0;
                                 ViewModel.BannerTotal = contentLength.Banner;
-                                ViewModel.BannerCurrent = 0;
                                 ViewModel.MarkerTotal = contentLength.Marker;
-                                ViewModel.MarkerCurrent = 0;
                             }
                             else
                             {
