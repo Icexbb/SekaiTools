@@ -11,6 +11,17 @@ public class ActionStoryFilterTests
     }
 
     [Fact]
+    public void ArchiveYearUsesJapanTimeAndPreservesExactDateFiltering()
+    {
+        var boundary = new DateTimeOffset(2024, 12, 31, 15, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
+        var story = new AreaStorySet(new ActionSet { ArchivePublishedAt = boundary });
+        Assert.True(new ActionStoryFilter(Mode: ActionStoryFilterMode.ArchiveYear, Value: "2025").Matches(story));
+        Assert.False(new ActionStoryFilter(Mode: ActionStoryFilterMode.ArchiveYear, Value: "2024").Matches(story));
+        Assert.True(new ActionStoryFilter(Mode: ActionStoryFilterMode.ArchiveDate, Value: "2025-01-01").Matches(story));
+        Assert.True(new ActionStoryFilter(Mode: ActionStoryFilterMode.ArchiveYear, Value: "unknown").Matches(Story(1, 1)));
+    }
+
+    [Fact]
     public void AllAreasIncludesDifferentLocations()
     {
         var stories = new[] { Story(10, 1, 1), Story(11, 2, 2) };

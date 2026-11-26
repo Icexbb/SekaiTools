@@ -26,6 +26,7 @@ public partial class EventStoryTab : IDownloadStoryBrowser
     {
         CharacterComboBox.SelectedIndex = 0;
         BoxType.SelectedIndex = 0;
+        EventRangeSelector.SelectedIndex = 0;
         RefreshItems();
     }
 }

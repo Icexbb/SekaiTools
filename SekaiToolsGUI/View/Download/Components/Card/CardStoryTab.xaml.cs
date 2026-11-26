@@ -66,6 +66,7 @@ public partial class CardStoryTab : UserControl, IRefreshable
 
     private void RefreshItems()
     {
+        if (CardStoryList == null || CharacterComboBox == null || RarityComboBox == null) return;
         if (CharacterComboBox.SelectedIndex < 0) CharacterComboBox.SelectedIndex = 0;
 
         var characterId = CharacterComboBox.SelectedItem is CharacterComboBoxItem character
@@ -79,7 +80,14 @@ public partial class CardStoryTab : UserControl, IRefreshable
                 .Any(candidate => candidate.Matches(_query)))
             .ToArray();
 
-        ViewModel.CardStories = _currentDirection == -1 ? [.. stories.Reverse()] : stories;
+        var dated = stories.Where(story => story.ReleaseTime.HasValue);
+        var ordered = _currentDirection == -1
+            ? dated.OrderByDescending(story => story.Card.ReleaseAt).ThenByDescending(story => story.Card.Id)
+            : dated.OrderBy(story => story.Card.ReleaseAt).ThenBy(story => story.Card.Id);
+        ViewModel.CardStories = [.. ordered, .. stories.Where(story => !story.ReleaseTime.HasValue)];
+        var view = new ListCollectionView(ViewModel.CardStories);
+        view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(SekaiDataFetch.Item.CardStorySet.ReleaseYearLabel)));
+        CardStoryList.ItemsSource = view;
         ResultsChanged?.Invoke(this, EventArgs.Empty);
     }
 

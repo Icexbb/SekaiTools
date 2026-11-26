@@ -66,12 +66,25 @@
             </ui:Button>
         </Grid>
 
-        <ui:ListView Grid.Row="1" ItemsSource="{Binding CardStories}"
+        <ui:ListView x:Name="CardStoryList" Grid.Row="1"
+                     VirtualizingPanel.IsVirtualizingWhenGrouping="True"
+                     VirtualizingPanel.VirtualizationMode="Recycling"
                      BorderBrush="Transparent"
                      Background="Transparent"
                      ScrollViewer.CanContentScroll="True"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      VirtualizingStackPanel.ScrollUnit="Pixel">
+            <ui:ListView.GroupStyle>
+                <GroupStyle>
+                    <GroupStyle.HeaderTemplate>
+                        <DataTemplate>
+                            <Border Padding="10,5" Background="{DynamicResource ControlFillColorSecondaryBrush}">
+                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                            </Border>
+                        </DataTemplate>
+                    </GroupStyle.HeaderTemplate>
+                </GroupStyle>
+            </ui:ListView.GroupStyle>
             <ui:ListView.ItemTemplate>
                 <DataTemplate>
                     <card:CardStoryCard CardStorySet="{Binding}" HorizontalAlignment="Stretch" Margin="0,5" />

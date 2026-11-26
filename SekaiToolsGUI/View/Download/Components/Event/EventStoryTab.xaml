@@ -76,6 +76,9 @@
             </Grid>
 
 
+            <ComboBox x:Name="EventRangeSelector" Margin="0,0,0,5"
+                      AutomationProperties.Name="活动期数分组"
+                      SelectionChanged="Filter_OnSelected" />
             <ui:Card Name="CardUnits" Padding="2" HorizontalContentAlignment="Stretch" Margin="0,0,0,5" />
         </StackPanel>
 

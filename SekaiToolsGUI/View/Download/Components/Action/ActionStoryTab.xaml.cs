@@ -36,6 +36,7 @@ public partial class ActionStoryTab : UserControl, IRefreshable
             3 => ActionStoryFilterMode.Type,
             4 => ActionStoryFilterMode.Batch,
             5 => ActionStoryFilterMode.ArchiveDate,
+            6 => ActionStoryFilterMode.ArchiveYear,
             _ => ActionStoryFilterMode.All
         };
 
@@ -140,6 +141,9 @@ public partial class ActionStoryTab : UserControl, IRefreshable
             ActionStoryFilterMode.Batch => data.DistinctBy(story => story.BatchKey)
                 .OrderByDescending(story => story.BatchKey)
                 .Select(story => new ActionFilterOption(story.BatchKey, story.BatchName)),
+            ActionStoryFilterMode.ArchiveYear => data.Select(story => story.ArchiveYear).OfType<string>()
+                .Distinct().OrderDescending().Select(year => new ActionFilterOption(year, year + " 年"))
+                .Append(new ActionFilterOption("unknown", "年份未知")),
             ActionStoryFilterMode.ArchiveDate => data.Select(story => story.ArchiveDate).OfType<string>()
                 .Distinct().OrderDescending().Select(date => new ActionFilterOption(date, date))
                 .Append(new ActionFilterOption("unknown", "未设置归档日期")),
@@ -163,7 +167,7 @@ public partial class ActionStoryTab : UserControl, IRefreshable
             ActionStoryFilterMode.AdditionActivity => "追加活动按对话 ID 和已知解锁活动推断，可能与实际追加批次不同；特殊批次请使用“更新批次”。",
             ActionStoryFilterMode.ReleaseActivity => "按剧情章节解锁条件关联活动；期数按有剧情的活动顺序排列。",
             ActionStoryFilterMode.Batch => "每月、愚人节及周年按剧本命名归类，未知命名保留在“其他更新／未归类”。",
-            ActionStoryFilterMode.ArchiveDate => "归档日期按 UTC+9 显示，不代表首次追加日期；原始数据可能含默认占位日期。",
+            ActionStoryFilterMode.ArchiveYear or ActionStoryFilterMode.ArchiveDate => "归档日期按 UTC+9 显示，不代表首次追加日期；原始数据可能含默认占位日期。",
             _ => "所有筛选条件取交集；ID 范围留空表示不限。"
         };
         if (!ActionStory.ActivityMetadataAvailable)

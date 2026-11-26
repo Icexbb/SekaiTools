@@ -103,6 +103,7 @@
                                         <ComboBoxItem Content="对话类型" />
                                         <ComboBoxItem Content="更新批次" />
                                         <ComboBoxItem Content="归档日期（UTC+9）" />
+                                        <ComboBoxItem Content="归档年份（UTC+9）" />
                                     </ComboBox>
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">

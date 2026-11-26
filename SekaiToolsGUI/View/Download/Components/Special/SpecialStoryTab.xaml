@@ -13,10 +13,29 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <ComboBox
-            Name="SpecialStoryTypeSelector" Grid.Row="0"
+        <Grid Margin="0,0,0,5">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <ComboBox x:Name="StartYearSelector" MinWidth="124" Margin="0,0,8,0"
+                      AutomationProperties.Name="特殊剧情开始年份"
+                      SelectionChanged="StartYearSelector_OnSelectionChanged" />
+            <ComboBox Grid.Column="1"
+            Name="SpecialStoryTypeSelector" SelectedValuePath="Title"
             Margin="0,0,0,5" HorizontalContentAlignment="Stretch"
-            SelectionChanged="SpecialStoryTypeSelector_OnSelectionChanged" />
+            SelectionChanged="SpecialStoryTypeSelector_OnSelectionChanged">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Margin="0,3">
+                            <TextBlock Text="{Binding Title}" FontWeight="DemiBold" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding StartLabel}" FontSize="12"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+        </Grid>
 
         <ui:Card x:Name="StoryInformation" Grid.Row="1" Margin="0,0,0,5" Padding="12"
                  Visibility="Collapsed" HorizontalContentAlignment="Stretch">

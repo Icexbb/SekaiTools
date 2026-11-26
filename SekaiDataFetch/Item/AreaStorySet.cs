@@ -24,6 +24,8 @@ public class AreaStorySet(ActionSet actionSet) : ICloneable
         _ => $"其他（{ActionSet.ActionSetType}）"
     };
 
+    public string? ArchiveYear => ArchiveDate?[..4];
+
     public string? ArchiveDate => ActionSet.ArchivePublishedAt is > 0 and <= 253402268399999
         ? DateTimeOffset.FromUnixTimeMilliseconds(ActionSet.ArchivePublishedAt).ToOffset(TimeSpan.FromHours(9))
             .ToString("yyyy-MM-dd")

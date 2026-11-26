@@ -15,6 +15,13 @@ namespace SekaiToolsGUI.View.Download.Components.Event;
 public partial class EventStoryTab : UserControl, IRefreshable
 {
     private int _currentDirection = -1;
+    private bool _updatingRanges;
+
+    private sealed record EventRange(int Start)
+    {
+        public override string ToString() =>
+            Start == 0 ? "全部活动期数" : $"第 {Start}–{Start + EventStorySet.GroupSize - 1} 期";
+    }
 
     public EventStoryTab()
     {
@@ -79,11 +86,28 @@ public partial class EventStoryTab : UserControl, IRefreshable
 
     private void RefreshItems()
     {
-        if (BoxType == null || CharacterComboBox == null) return;
+        if (_updatingRanges || BoxType == null || CharacterComboBox == null || EventRangeSelector == null) return;
+
+        var selected = (EventRangeSelector.SelectedItem as EventRange)?.Start ?? 0;
+        var ranges = ListEventStory.Data.Select(story => story.GroupStart)
+            .Where(start => start > 0).Distinct().OrderDescending().Select(start => new EventRange(start))
+            .Prepend(new EventRange(0)).ToArray();
+        _updatingRanges = true;
+        try
+        {
+            EventRangeSelector.ItemsSource = ranges;
+            EventRangeSelector.SelectedItem = ranges.FirstOrDefault(range => range.Start == selected) ?? ranges[0];
+        }
+        finally
+        {
+            _updatingRanges = false;
+        }
+        selected = ((EventRange)EventRangeSelector.SelectedItem).Start;
 
         var data = ListEventStory.Data.Select(item => (EventStorySet)item.Clone()).ToList();
         data.Sort((x, y) => _currentDirection * x.EventStory.EventId.CompareTo(y.EventStory.EventId));
-        ViewModel.EventStories = data.Where(JudgeVisibility)
+        ViewModel.EventStories = data.Where(story => selected == 0 || story.GroupStart == selected)
+            .Where(JudgeVisibility)
             .Where(story => StoryDownloadCandidates.Event(story, DownloadPageModel.Instance.CurrentSource)
                 .Any(candidate => candidate.Matches(_query))).ToArray();
         ResultsChanged?.Invoke(this, EventArgs.Empty);

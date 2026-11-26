@@ -8,6 +8,8 @@ public class EventStorySet(EventStory es, GameEvent ge, int index, int[]? banner
     public readonly EventStory EventStory = es;
     public readonly GameEvent GameEvent = ge;
     public readonly int Index = index;
+    public const int GroupSize = 50;
+    public int GroupStart => Index > 0 ? (Index - 1) / GroupSize * GroupSize + 1 : 0;
 
     public object Clone()
     {

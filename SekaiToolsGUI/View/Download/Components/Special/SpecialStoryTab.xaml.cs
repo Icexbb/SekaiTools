@@ -21,7 +21,7 @@ public partial class SpecialStoryTab : UserControl, IRefreshable
 
     public async Task Refresh(IProgress<ListRefreshProgress>? progress = null)
     {
-        SpecialStoryTypeSelector.IsEnabled = false;
+        SpecialStoryTypeSelector.IsEnabled = StartYearSelector.IsEnabled = false;
         try
         {
             ListSpecialStory.SetSource(GetSourceType());
@@ -31,22 +31,58 @@ public partial class SpecialStoryTab : UserControl, IRefreshable
         }
         finally
         {
-            SpecialStoryTypeSelector.IsEnabled = true;
+            SpecialStoryTypeSelector.IsEnabled = StartYearSelector.IsEnabled = true;
         }
     }
 
 
+    private sealed record StoryOption(string Title, DateTimeOffset? Start)
+    {
+        public int? Year => Start?.Year;
+        public string StartLabel => Start is { } time
+            ? "开始 " + time.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
+            : "开始时间未知";
+    }
+
+    private sealed record YearOption(int? Year, string Label)
+    {
+        public override string ToString() => Label;
+    }
+
+    private StoryOption[] _stories = [];
+    private static readonly YearOption AllYears = new(null, "全部年份");
+
     private void RefreshCombo()
     {
-        var selected = SpecialStoryTypeSelector.SelectedItem as string;
-        ClearItems();
-        SpecialStoryTypeSelector.Items.Clear();
-        foreach (var key in ListSpecialStory.Data.Keys)
-            SpecialStoryTypeSelector.Items.Add(key);
-        if (selected != null && ListSpecialStory.Data.ContainsKey(selected))
-            SpecialStoryTypeSelector.SelectedItem = selected;
-        else if (SpecialStoryTypeSelector.Items.Count > 0)
-            SpecialStoryTypeSelector.SelectedIndex = 0;
+        var previousYear = StartYearSelector.SelectedItem as YearOption;
+        var previousStory = SpecialStoryTypeSelector.SelectedValue as string;
+        _stories = ListSpecialStory.Data.Keys
+            .Select(title => new StoryOption(title,
+                SekaiDataFetch.Item.StoryCatalogTime.LocalTime(ListSpecialStory.Data[title].SpecialStory.StartAt)))
+            .OrderByDescending(option => option.Start)
+            .ToArray();
+        var years = new[] { AllYears }.Concat(_stories.Select(story => story.Year).Distinct()
+            .Select(year => year.HasValue ? new YearOption(year, $"{year} 年") : new YearOption(null, "年份未知")))
+            .ToArray();
+        StartYearSelector.ItemsSource = years;
+        StartYearSelector.SelectedItem = years.Contains(previousYear) ? previousYear : AllYears;
+        UpdateStoryOptions(previousStory);
+    }
+
+    private void UpdateStoryOptions(string? preferred)
+    {
+        if (StartYearSelector.SelectedItem is not YearOption year) return;
+        var options = year == AllYears ? _stories : _stories.Where(story => story.Year == year.Year).ToArray();
+        SpecialStoryTypeSelector.ItemsSource = options;
+        if (preferred != null && options.Any(story => story.Title == preferred))
+            SpecialStoryTypeSelector.SelectedValue = preferred;
+        else
+            SpecialStoryTypeSelector.SelectedIndex = options.Length > 0 ? 0 : -1;
+    }
+
+    private void StartYearSelector_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        UpdateStoryOptions(SpecialStoryTypeSelector.SelectedValue as string);
     }
 
     private void ClearItems()
@@ -60,7 +96,7 @@ public partial class SpecialStoryTab : UserControl, IRefreshable
     {
         ClearItems();
         ResultsChanged?.Invoke(this, EventArgs.Empty);
-        if (SpecialStoryTypeSelector.SelectedItem is not string selected ||
+        if (SpecialStoryTypeSelector.SelectedValue is not string selected ||
             !ListSpecialStory.Data.TryGetValue(selected, out var set)) return;
         StartTimeText.Text = FormatTime(set.SpecialStory.StartAt);
         EndTimeText.Text = FormatTime(set.SpecialStory.EndAt);

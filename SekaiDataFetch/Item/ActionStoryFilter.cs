@@ -9,7 +9,8 @@ public enum ActionStoryFilterMode
     AdditionActivity,
     Type,
     Batch,
-    ArchiveDate
+    ArchiveDate,
+    ArchiveYear
 }
 
 public enum ActionStoryIdIndex
@@ -41,6 +42,7 @@ public record ActionStoryFilter(
                                                              Value,
                    ActionStoryFilterMode.Type => story.ActionSet.ActionSetType == Value,
                    ActionStoryFilterMode.Batch => story.BatchKey == Value,
+                   ActionStoryFilterMode.ArchiveYear => (story.ArchiveYear ?? "unknown") == Value,
                    ActionStoryFilterMode.ArchiveDate => (story.ArchiveDate ?? "unknown") == Value,
                    _ => true
                });

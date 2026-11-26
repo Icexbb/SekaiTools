@@ -9,7 +9,7 @@ public partial class SpecialStoryTab : IDownloadStoryBrowser
     private string _query = "";
 
     private IEnumerable<DownloadCandidate> FilteredCandidates =>
-        SpecialStoryTypeSelector.SelectedItem is string selected &&
+        SpecialStoryTypeSelector.SelectedValue is string selected &&
         ListSpecialStory.Data.TryGetValue(selected, out var story)
             ? StoryDownloadCandidates.Special(story, DownloadPageModel.Instance.CurrentSource)
             : Enumerable.Empty<DownloadCandidate>();
@@ -27,6 +27,7 @@ public partial class SpecialStoryTab : IDownloadStoryBrowser
 
     public void ResetFilters()
     {
+        StartYearSelector.SelectedItem = AllYears;
         SpecialStoryTypeSelector.SelectedIndex = SpecialStoryTypeSelector.Items.Count > 0 ? 0 : -1;
         RefreshSelection();
     }
