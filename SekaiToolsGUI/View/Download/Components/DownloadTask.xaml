@@ -18,6 +18,7 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <TextBlock Grid.Row="0" Grid.ColumnSpan="2" Name="TaskNameTextBlock" TextWrapping="Wrap" />
             <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Name="SourceText" Margin="0,4,0,0" FontSize="12"
@@ -45,6 +46,10 @@
                         Padding="8,3" Click="RemoveButton_OnClick"
                         AutomationProperties.Name="从下载列表移除" />
             </Grid>
+            <ui:Button Grid.Row="4" Grid.ColumnSpan="2" x:Name="OpenInTranslationButton" Content="在翻译中打开"
+                       Icon="{ui:SymbolIcon BookOpen24}" Margin="0,8,0,0" Visibility="Collapsed"
+                       AutomationProperties.AutomationId="StoryDownload.Task.OpenInTranslation"
+                       Click="OpenInTranslation_OnClick" />
         </Grid>
     </ui:Card>
 </UserControl>

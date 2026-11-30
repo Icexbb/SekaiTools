@@ -167,6 +167,13 @@
                                 IsEnabled="{Binding CanReset}"
                                 Content="移除任务" />
                         </Grid>
+                        <WrapPanel x:Name="ExportActions" Margin="0,5,0,0" Visibility="Collapsed">
+                            <ui:Button Content="创建压制任务" Icon="{ui:SymbolIcon Video24}" Margin="0,0,8,0"
+                                       AutomationProperties.AutomationId="Subtitle.CreateSuppressionTask"
+                                       Click="CreateSuppressionTask_OnClick" />
+                            <ui:Button Content="打开保存位置" Icon="{ui:SymbolIcon FolderOpen24}"
+                                       Click="OpenExportLocation_OnClick" />
+                        </WrapPanel>
                     </StackPanel>
                 </ui:Card>
             </Grid>

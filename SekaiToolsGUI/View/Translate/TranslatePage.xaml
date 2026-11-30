@@ -58,6 +58,11 @@
                             <ui:Button Content="使用说明" Icon="{ui:SymbolIcon BookOpen24}" Click="GuideButton_OnClick"
                                        Margin="0,0,8,8" ToolTip="翻译使用说明 (F1)"
                                        AutomationProperties.AutomationId="Translation.OpenGuide" />
+                            <ui:Button Content="创建轴机任务" Icon="{ui:SymbolIcon Video24}"
+                                       Click="CreateSubtitleTask_OnClick" Margin="0,0,8,8"
+                                       ToolTip="使用当前剧本和磁盘上的译文。尚未保存的修改不会带入。"
+                                       AutomationProperties.AutomationId="Translation.CreateSubtitleTask"
+                                       Visibility="{c:Binding 'HasScript and HasTranslation',FalseToVisibility=Collapsed}" />
                         </WrapPanel>
                     </DockPanel>
                     <Border Visibility="{c:Binding HasScript,FalseToVisibility=Collapsed}" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ST.Brush.Border}"

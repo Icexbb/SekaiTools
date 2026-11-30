@@ -3,7 +3,9 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using SekaiDataFetch;
+using SekaiToolsGUI.View.Translate;
 using Wpf.Ui.Controls;
+using Wpf.Ui.Extensions;
 
 namespace SekaiToolsGUI.View.Download.Components;
 
@@ -83,6 +85,20 @@ public partial class DownloadTask : UserControl
         RetryRequested?.Invoke(this, EventArgs.Empty);
     }
 
+    private async void OpenInTranslation_OnClick(object sender, RoutedEventArgs e)
+    {
+        if (!Downloaded || Window.GetWindow(this) is not MainWindow window) return;
+        var path = SavePath;
+        if (!File.Exists(path))
+        {
+            window.WindowSnackbarService.Show("剧本文件不可用", path, ControlAppearance.Danger,
+                new SymbolIcon(SymbolRegular.DocumentDismiss24), TimeSpan.FromSeconds(5));
+            return;
+        }
+        if (await window.NavigateToAsync<TranslatePage>() is { } page)
+            await page.LoadScriptFileAsync(path);
+    }
+
     public void ChangeStatus(DownloadStatus status, string? error = null)
     {
         Status = status;
@@ -118,5 +134,8 @@ public partial class DownloadTask : UserControl
             ? Visibility.Visible
             : Visibility.Collapsed;
         RetryButton.IsEnabled = _canEdit;
+        OpenInTranslationButton.Visibility = Downloaded && File.Exists(SavePath)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
     }
 }

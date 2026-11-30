@@ -95,6 +95,16 @@ public partial class MainWindow : FluentWindow
         NavigationView.Navigate(pageType);
     }
 
+    internal async Task<T?> NavigateToAsync<T>() where T : class
+    {
+        if (_closeInProgress) return null;
+        if (_currentNavigatedPage is not T) Navigate(typeof(T));
+        await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Loaded);
+        return _closeInProgress ? null : _currentNavigatedPage as T;
+    }
+
+    internal bool IsCurrentPage(object page) => !_closeInProgress && ReferenceEquals(_currentNavigatedPage, page);
+
     private void MainWindow_OnLoaded(object sender, RoutedEventArgs e)
     {
         WindowSnackbarService.SetSnackbarPresenter(SnackbarPresenter);

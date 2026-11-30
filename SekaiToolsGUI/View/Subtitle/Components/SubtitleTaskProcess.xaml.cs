@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using SekaiToolsGUI.View.Suppress;
 using SekaiToolsGUI.ViewModel.Subtitle;
 using TextBox = System.Windows.Controls.TextBox;
 
@@ -12,6 +13,7 @@ public partial class SubtitleTaskProcess : UserControl
     private const double MinimumPreviewHeight = 240;
     private double _requestedPreviewHeight = MinimumPreviewHeight;
     private bool _shortLayout;
+    private (string Video, string Subtitle)? _exportedPair;
 
     public SubtitleTaskProcess()
     {
@@ -86,6 +88,24 @@ public partial class SubtitleTaskProcess : UserControl
     private void OutputButton_OnClick(object sender, RoutedEventArgs e)
     {
         OutputRequested?.Invoke(sender, e);
+    }
+
+    internal void SetExportedSubtitle(string video, string subtitle)
+    {
+        _exportedPair = (video, subtitle);
+        ExportActions.Visibility = Visibility.Visible;
+    }
+
+    private async void CreateSuppressionTask_OnClick(object sender, RoutedEventArgs e)
+    {
+        if (_exportedPair is not { } materials || Window.GetWindow(this) is not MainWindow window) return;
+        if (await window.NavigateToAsync<SuppressPage>() is { } page)
+            await page.CreateTaskFromSubtitleAsync(materials.Video, materials.Subtitle);
+    }
+
+    private void OpenExportLocation_OnClick(object sender, RoutedEventArgs e)
+    {
+        if (_exportedPair is { } materials) ExplorerHelper.OpenFolderAndFocus(materials.Subtitle);
     }
 
     private void ResetButton_OnClick(object sender, RoutedEventArgs e)

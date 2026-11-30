@@ -23,9 +23,11 @@ public partial class SuppressPage : UserControl, IAppPage<SuppressPageModel>
     private readonly System.Windows.Threading.DispatcherTimer _estimateTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly VideoSuppressionQueue _queue;
     private bool _preparingResources;
+    private (string Video, string Subtitle)? _subtitleHandoff;
 
-    private async void GuideButton_OnClick(object sender, RoutedEventArgs e) =>
-        await ModuleGuide.ShowAsync(this, "压制使用说明",
+    private async void GuideButton_OnClick(object sender, RoutedEventArgs e) => await ShowGuideAsync();
+
+    private Task ShowGuideAsync() => ModuleGuide.ShowAsync(this, "压制使用说明",
             ("选择输入与输出", "点击「添加」并选择视频。需要把字幕压入画面时再选字幕文件，只选视频时会转码。确认输出路径和编码设置后，点击「添加任务」。"),
             ("查看队列和进度", "任务按顺序自动执行。可拖动未开始的任务调整顺序，也可选中等待中的任务修改设置。选中正在运行的任务可查看进度。"),
             ("查看结果与日志", "在「已结束任务」中查看结果和输出路径。压制失败时，可在任务详情中查看完整任务日志。若压制环境准备失败，可点击「重新准备」。"));
@@ -39,6 +41,7 @@ public partial class SuppressPage : UserControl, IAppPage<SuppressPageModel>
         _queue = queue;
         DataContext = model;
         InitializeComponent();
+        ModuleGuide.RegisterShortcut(this, ShowGuideAsync);
         _estimateTimer.Tick += (_, _) => ViewModel.RefreshQueueEstimate();
         Loaded += (_, _) => _estimateTimer.Start();
         Unloaded += (_, _) => _estimateTimer.Stop();
@@ -52,7 +55,12 @@ public partial class SuppressPage : UserControl, IAppPage<SuppressPageModel>
 
     public async void OnNavigatedTo()
     {
-        if (ViewModel.ResourcesReady || _preparingResources) return;
+        if (_preparingResources) return;
+        if (ViewModel.ResourcesReady)
+        {
+            await OpenSubtitleHandoffAsync();
+            return;
+        }
 
         _preparingResources = true;
         ViewModel.BeginResourcePreparation();
@@ -77,6 +85,20 @@ public partial class SuppressPage : UserControl, IAppPage<SuppressPageModel>
         {
             _preparingResources = false;
         }
+        await OpenSubtitleHandoffAsync();
+    }
+
+    internal Task CreateTaskFromSubtitleAsync(string video, string subtitle)
+    {
+        _subtitleHandoff = (video, subtitle);
+        return OpenSubtitleHandoffAsync();
+    }
+
+    private async Task OpenSubtitleHandoffAsync()
+    {
+        if (_preparingResources || _subtitleHandoff is null ||
+            Application.Current.MainWindow is not MainWindow window || !window.IsCurrentPage(this)) return;
+        await ShowTaskDialogAsync();
     }
 
     private void RetryResources_OnClick(object sender, RoutedEventArgs e) => OnNavigatedTo();
@@ -144,14 +166,13 @@ public partial class SuppressPage : UserControl, IAppPage<SuppressPageModel>
     private async Task ShowTaskDialogAsync(SuppressionJobModel? original = null)
     {
         if (!ViewModel.ResourcesReady) return;
+        if ((Application.Current.MainWindow as MainWindow)?.WindowContentDialogService is not { } dialogService ||
+            dialogService.GetDialogHostEx() is not { Content: null } host) return;
         if (original != null && !ViewModel.BeginEdit(original)) return;
 
         try
         {
-            var dialogService = (Application.Current.MainWindow as MainWindow)?.WindowContentDialogService
-                                ?? throw new InvalidOperationException("内容对话框服务不可用");
-            var dialog = new SuppressionTaskDialog(
-                dialogService.GetDialogHostEx() ?? throw new InvalidOperationException("内容对话框宿主不可用"));
+            var dialog = new SuppressionTaskDialog(host);
             if (original != null)
             {
                 dialog.Title = ViewModel.PendingJobs.Contains(original) ? "编辑压制任务" : "重新执行压制任务";
@@ -164,6 +185,12 @@ public partial class SuppressPage : UserControl, IAppPage<SuppressPageModel>
                 dialog.ViewModel.SpeedPreset = options.EncodingSettings.Speed;
                 dialog.ViewModel.SuppressCrf = options.EncodingSettings.CustomCrf;
                 dialog.ViewModel.EncodingThreads = options.EncodingSettings.Threads;
+            }
+            else if (_subtitleHandoff is { } materials)
+            {
+                dialog.ViewModel.SourceVideo = materials.Video;
+                dialog.ViewModel.SourceSubtitle = materials.Subtitle;
+                _subtitleHandoff = null;
             }
 
             dialog.ValidateSubmission = () => ViewModel.PendingJobs.Any(x => !ReferenceEquals(x, original) &&

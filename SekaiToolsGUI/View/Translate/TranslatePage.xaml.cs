@@ -20,6 +20,7 @@ using SekaiToolsConfiguration;
 using SekaiToolsGUI.Service;
 using SekaiToolsGUI.View.Download;
 using SekaiToolsGUI.View.General;
+using SekaiToolsGUI.View.Subtitle;
 using SekaiToolsGUI.View.Translate.Components;
 using SekaiToolsGUI.ViewModel.Download;
 using SekaiToolsGUI.ViewModel.Setting;
@@ -54,6 +55,7 @@ public partial class TranslatePage : UserControl
     private bool _isLoadingScript;
     private bool _isSaving;
     private bool _restoringDraft;
+    private Task? _draftRestore;
 
     public TranslatePage() : this(new EditorSessionStore())
     {
@@ -91,7 +93,8 @@ public partial class TranslatePage : UserControl
             _draftTimer.Stop();
             _draftTimer.Start();
         };
-        Loaded += async (_, _) => await OfferRestoreDraftAsync();
+        Loaded += async (_, _) => await CheckDraftAsync();
+        ModuleGuide.RegisterShortcut(this, ShowGuideAsync);
         PreviewKeyDown += OnEditorKeyDown;
         AddHandler(DataObject.PastingEvent, new DataObjectPastingEventHandler((_, _) =>
         {
@@ -152,13 +155,6 @@ public partial class TranslatePage : UserControl
             return;
         }
 
-        if (e.Key == Key.F1 && modifiers == ModifierKeys.None)
-        {
-            e.Handled = true;
-            if (!e.IsRepeat) await ShowGuideAsync();
-            return;
-        }
-
         if ((Keyboard.Modifiers & ModifierKeys.Control) == 0 ||
             (Keyboard.Modifiers & ModifierKeys.Alt) != 0) return;
         if (SearchBox.IsKeyboardFocusWithin && e.Key is Key.Z or Key.Y) return;
@@ -194,7 +190,7 @@ public partial class TranslatePage : UserControl
 
     private Task ShowGuideAsync() => ModuleGuide.ShowAsync(this, "翻译使用说明",
         ("开始翻译", "先载入 JSON 或 asset 剧本。已有译文用「载入译文」继续编辑。对照用的 TXT 通过「载入参考」打开。"),
-        ("编辑与检查", "在每条的输入框编辑正文或角色名。用搜索和筛选定位条目，检查未译和提示，再保存为 TXT。正文支持 Enter 换行。"),
+        ("编辑与检查", "在每条的输入框编辑正文或角色名。用搜索和筛选定位条目，检查未译和提示，再保存为 TXT。正文支持 Enter 换行。保存后可用「创建轴机任务」带入剧本和磁盘上的译文。"),
         ("快捷键",
             "Tab / Shift+Tab    下一条 / 上一条同栏输入框\n" +
             "Ctrl+F    搜索原文、译文、角色或编号\n" +
@@ -321,6 +317,19 @@ public partial class TranslatePage : UserControl
         }
 
         return null;
+    }
+
+    private async Task CheckDraftAsync()
+    {
+        var restore = _draftRestore ??= OfferRestoreDraftAsync();
+        try
+        {
+            await restore;
+        }
+        finally
+        {
+            if (ReferenceEquals(_draftRestore, restore)) _draftRestore = null;
+        }
     }
 
     private async Task OfferRestoreDraftAsync()
@@ -572,7 +581,7 @@ public partial class TranslatePage : UserControl
                 || Path.GetExtension(path).Equals(".asset", StringComparison.OrdinalIgnoreCase));
     }
 
-    private async Task LoadScriptFileAsync(string path)
+    internal async Task LoadScriptFileAsync(string path)
     {
         if (_isLoadingScript) return;
         _isLoadingScript = true;
@@ -602,11 +611,8 @@ public partial class TranslatePage : UserControl
             return;
         }
 
-        if (!_draftChecked)
-        {
-            await OfferRestoreDraftAsync();
-            if (!_draftChecked) return;
-        }
+        await CheckDraftAsync();
+        if (!_draftChecked) return;
 
         if (!ViewModel.IsEmpty && !await ConfirmReplaceCurrentContentAsync()) return;
 
@@ -984,6 +990,15 @@ public partial class TranslatePage : UserControl
     private async void SaveAsButton_OnClick(object sender, RoutedEventArgs e)
     {
         await SaveAsync(true);
+    }
+
+    private async void CreateSubtitleTask_OnClick(object sender, RoutedEventArgs e)
+    {
+        if (!ViewModel.HasScript || !ViewModel.HasTranslation || _isSaving || _isLoadingScript ||
+            Window.GetWindow(this) is not MainWindow window) return;
+        var (script, translation) = (ViewModel.ScriptPath, ViewModel.TranslationPath);
+        if (await window.NavigateToAsync<SubtitlePage>() is { } page)
+            await page.CreateTaskFromTranslationAsync(script, translation);
     }
 
     private void OpenSavedLocation_OnClick(object sender, RoutedEventArgs e)

@@ -10,6 +10,16 @@ namespace SekaiToolsGUI.View.General;
 
 internal static class ModuleGuide
 {
+    internal static void RegisterShortcut(FrameworkElement page, Func<Task> showGuide)
+    {
+        page.PreviewKeyDown += async (_, e) =>
+        {
+            if (e.Key != Key.F1 || Keyboard.Modifiers != ModifierKeys.None) return;
+            e.Handled = true;
+            if (!e.IsRepeat) await showGuide();
+        };
+    }
+
     internal static async Task ShowAsync(FrameworkElement source, string title,
         params (string Heading, string Body)[] sections)
     {

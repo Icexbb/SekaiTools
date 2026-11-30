@@ -67,7 +67,7 @@
                             <TextBlock Text="刷新当前列表" />
                         </StackPanel>
                     </Button>
-                    <ui:Button Content="使用说明" Icon="{ui:SymbolIcon BookOpen24}"
+                    <ui:Button Content="使用说明" Icon="{ui:SymbolIcon BookOpen24}" ToolTip="下载使用说明 (F1)"
                                Click="GuideButton_OnClick" AutomationProperties.AutomationId="StoryDownload.OpenGuide" />
                 </WrapPanel>
             </Grid>

@@ -28,12 +28,14 @@ public partial class SubtitlePage : UserControl, IAppPage<SubtitleQueuePageModel
     private Task? _historyLoading;
     private bool _preparingResources;
     private SubtitlePageModel? _selectedState;
+    private (string Script, string Translation)? _translationHandoff;
 
-    private async void GuideButton_OnClick(object sender, RoutedEventArgs e) =>
-        await ModuleGuide.ShowAsync(this, "轴机使用说明",
+    private async void GuideButton_OnClick(object sender, RoutedEventArgs e) => await ShowGuideAsync();
+
+    private Task ShowGuideAsync() => ModuleGuide.ShowAsync(this, "轴机使用说明",
             ("准备素材", "点击「添加」，选择视频、对应的剧本和翻译文件。可以开启同名文件自动选取。添加前确认剧本和译文通过配对检查。"),
             ("识别时间轴", "任务按列表顺序自动处理。拖动未开始的任务可调整顺序，选中任务可查看识别进度和结果。只有视频时，可选择「纯视频时间轴（实验性）」识别对白起止时间，再手动填写翻译。"),
-            ("检查并输出字幕", "处理完成后，检查并按需编辑条目，点击「输出」保存 ASS 字幕。可以从「历史」打开之前的处理结果。"));
+            ("检查并输出字幕", "处理完成后，检查并按需编辑条目，点击「输出」保存 ASS 字幕。输出后可用「创建压制任务」带入原视频和 ASS。可以从「历史」打开之前的处理结果。"));
 
     public SubtitlePage()
     {
@@ -49,6 +51,7 @@ public partial class SubtitlePage : UserControl, IAppPage<SubtitleQueuePageModel
         DataContext = new SubtitleQueuePageModel(_queue);
         ViewModel.PropertyChanged += QueuePageModel_OnPropertyChanged;
         InitializeComponent();
+        ModuleGuide.RegisterShortcut(this, ShowGuideAsync);
         GongDragDrop.SetDropHandler(PendingTasksList, new PendingTasksDropHandler(_queue));
         _instance = this;
     }
@@ -64,7 +67,12 @@ public partial class SubtitlePage : UserControl, IAppPage<SubtitleQueuePageModel
     public async void OnNavigatedTo()
     {
         RefreshSelectedTaskWindowState();
-        if (_preparingResources || _closing || ViewModel.ResourcesReady) return;
+        if (_preparingResources || _closing) return;
+        if (ViewModel.ResourcesReady)
+        {
+            await OpenTranslationHandoffAsync();
+            return;
+        }
         _preparingResources = true;
         try
         {
@@ -101,16 +109,39 @@ public partial class SubtitlePage : UserControl, IAppPage<SubtitleQueuePageModel
             _preparingResources = false;
             ViewModel.IsDialogOpen = false;
         }
+        await OpenTranslationHandoffAsync();
     }
 
-    private async void AddButton_OnClick(object sender, RoutedEventArgs e)
+    internal Task CreateTaskFromTranslationAsync(string script, string translation)
     {
-        if (!ViewModel.CanOpenDialog || _closing) return;
+        _translationHandoff = (script, translation);
+        return OpenTranslationHandoffAsync();
+    }
+
+    private async Task OpenTranslationHandoffAsync()
+    {
+        if (_preparingResources || _translationHandoff is null ||
+            Application.Current.MainWindow is not MainWindow window || !window.IsCurrentPage(this) ||
+            !ViewModel.CanOpenDialog || _closing) return;
+        await ShowAddTaskDialogAsync();
+    }
+
+    private async void AddButton_OnClick(object sender, RoutedEventArgs e) => await ShowAddTaskDialogAsync();
+
+    private async Task ShowAddTaskDialogAsync()
+    {
+        if (!ViewModel.CanOpenDialog || _closing || DialogService.GetDialogHostEx() is not { Content: null } host) return;
         ViewModel.IsDialogOpen = true;
         try
         {
-            var dialog =
-                new SubtitleTaskDialog(DialogService.GetDialogHostEx() ?? throw new InvalidOperationException());
+            var dialog = new SubtitleTaskDialog(host);
+            if (_translationHandoff is { } materials)
+            {
+                dialog.ViewModel.AutoSelectSameNameFiles = false;
+                dialog.ViewModel.ScriptFilePath = materials.Script;
+                dialog.ViewModel.TranslateFilePath = materials.Translation;
+                _translationHandoff = null;
+            }
             var result = await DialogService.ShowAsync(dialog, CancellationToken.None);
             if (result == ContentDialogResult.Primary && !_closing)
                 AddTask(new SubtitleQueueTaskModel(dialog.ViewModel));

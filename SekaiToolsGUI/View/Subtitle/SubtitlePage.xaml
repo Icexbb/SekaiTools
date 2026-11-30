@@ -54,7 +54,7 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <DockPanel Margin="0,0,0,8">
-                    <ui:Button DockPanel.Dock="Right" Content="使用说明" Icon="{ui:SymbolIcon BookOpen24}"
+                    <ui:Button DockPanel.Dock="Right" Content="使用说明" Icon="{ui:SymbolIcon BookOpen24}" ToolTip="轴机使用说明 (F1)"
                                Click="GuideButton_OnClick" AutomationProperties.AutomationId="Subtitle.OpenGuide" />
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <ui:SymbolIcon Symbol="Video32" Margin="0,0,8,0" />

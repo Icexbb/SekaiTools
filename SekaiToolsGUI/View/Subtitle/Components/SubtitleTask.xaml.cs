@@ -490,6 +490,7 @@ public partial class SubtitleTask : UserControl
         var dialogResult = await dialogService.ShowAsync(dialog, token);
         if (dialogResult != ContentDialogResult.Primary) return;
         var fileName = dialog.ViewModel.FileName;
+        var videoPath = ViewModel.VideoFilePath;
 
         try
         {
@@ -515,6 +516,7 @@ public partial class SubtitleTask : UserControl
                 return;
 
             await File.WriteAllTextAsync(fileName, subtitle.ToString(), Encoding.UTF8, token);
+            ProcessView.SetExportedSubtitle(videoPath, fileName);
 
             if (!ViewModel.IsTimingOnly && CanDeleteSavedProgress?.Invoke() == true)
             {
@@ -526,7 +528,6 @@ public partial class SubtitleTask : UserControl
 
             SnackService.Show("成功", "字幕文件已保存", ControlAppearance.Success,
                 new SymbolIcon(SymbolRegular.DocumentCheckmark24), new TimeSpan(0, 0, 3));
-            ExplorerHelper.OpenFolderAndFocus(fileName);
         }
         catch (Exception ex)
         {
