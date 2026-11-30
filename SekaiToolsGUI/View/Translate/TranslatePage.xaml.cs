@@ -53,6 +53,7 @@ public partial class TranslatePage : UserControl
     private bool _isLoadingScript;
     private bool _isSaving;
     private bool _restoringDraft;
+    private bool _isShowingGuide;
 
     public TranslatePage() : this(new EditorSessionStore())
     {
@@ -91,7 +92,7 @@ public partial class TranslatePage : UserControl
             _draftTimer.Start();
         };
         Loaded += async (_, _) => await OfferRestoreDraftAsync();
-        PreviewKeyDown += OnHistoryKeyDown;
+        PreviewKeyDown += OnEditorKeyDown;
         AddHandler(DataObject.PastingEvent, new DataObjectPastingEventHandler((_, _) =>
         {
             ViewModel.BreakEditGroup();
@@ -133,16 +134,28 @@ public partial class TranslatePage : UserControl
         return false;
     }
 
-    private async void OnHistoryKeyDown(object sender, KeyEventArgs e)
+    private async void OnEditorKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Tab && Keyboard.Modifiers == ModifierKeys.None &&
+        var modifiers = Keyboard.Modifiers;
+        if (e.Key == Key.Tab && modifiers is ModifierKeys.None or ModifierKeys.Shift &&
             e.OriginalSource is TextBox { IsReadOnly: false, DataContext: LineModel current } box &&
             box.GetBindingExpression(TextBox.TextProperty)?.ParentBinding.Path?.Path is
-                "Content.Translated" or "Character.Translated")
+                ("Content.Translated" or "Character.Translated") and var editorPath)
         {
             e.Handled = true;
-            var next = ViewModel.VisibleEvents.FirstOrDefault(line => line.SequenceNumber > current.SequenceNumber);
-            if (next != null) NavigateToLine(next);
+            var candidates = ViewModel.VisibleEvents.Where(line =>
+                editorPath == "Content.Translated" || line is LineDialogModel);
+            var target = modifiers == ModifierKeys.Shift
+                ? candidates.LastOrDefault(line => line.SequenceNumber < current.SequenceNumber)
+                : candidates.FirstOrDefault(line => line.SequenceNumber > current.SequenceNumber);
+            if (target != null) NavigateToLine(target, editorPath);
+            return;
+        }
+
+        if (e.Key == Key.F1 && modifiers == ModifierKeys.None)
+        {
+            e.Handled = true;
+            if (!e.IsRepeat) await ShowGuideAsync();
             return;
         }
 
@@ -157,7 +170,7 @@ public partial class TranslatePage : UserControl
         else if (e.Key == Key.Enter)
         {
             e.Handled = true;
-            NavigateNext(false);
+            if (ViewModel.HasScript) NavigateNext((modifiers & ModifierKeys.Shift) != 0);
         }
         else if (e.Key == Key.F)
         {
@@ -174,6 +187,62 @@ public partial class TranslatePage : UserControl
         {
             ViewModel.Redo();
             e.Handled = true;
+        }
+    }
+
+    private async void GuideButton_OnClick(object sender, RoutedEventArgs e) => await ShowGuideAsync();
+
+    private async Task ShowGuideAsync()
+    {
+        if (_isShowingGuide || Window.GetWindow(this) is not MainWindow window) return;
+
+        var previousFocus = Keyboard.FocusedElement;
+        _isShowingGuide = true;
+        try
+        {
+            var content = new StackPanel();
+            AddSection("开始翻译",
+                "先载入 JSON 或 asset 剧本。已有译文用「载入译文」继续编辑。对照用的 TXT 通过「载入参考」打开。");
+            AddSection("编辑与检查",
+                "在每条的输入框编辑正文或角色名。用搜索和筛选定位条目，检查未译和提示，再保存为 TXT。正文支持 Enter 换行。");
+            AddSection("快捷键",
+                "Tab / Shift+Tab    下一条 / 上一条同栏输入框\n" +
+                "Ctrl+F    搜索原文、译文、角色或编号\n" +
+                "Ctrl+Enter    下一未译\n" +
+                "Ctrl+Shift+Enter    下一提示\n" +
+                "Ctrl+Z    撤销\n" +
+                "Ctrl+Y / Ctrl+Shift+Z    重做\n" +
+                "Ctrl+S / Ctrl+Shift+S    保存 / 另存为\n" +
+                "F1    打开使用说明");
+
+            await window.WindowContentDialogService.ShowSimpleDialogAsync(new SimpleContentDialogCreateOptions
+            {
+                Title = "翻译使用说明",
+                Content = content,
+                CloseButtonText = "关闭"
+            }, CancellationToken.None);
+
+            void AddSection(string heading, string body)
+            {
+                content.Children.Add(new TextBlock
+                {
+                    Text = heading,
+                    FontWeight = FontWeights.SemiBold,
+                    Margin = new Thickness(0, 0, 0, 4)
+                });
+                content.Children.Add(new TextBlock
+                {
+                    Text = body,
+                    TextWrapping = TextWrapping.Wrap,
+                    LineHeight = 22,
+                    Margin = new Thickness(0, 0, 0, 12)
+                });
+            }
+        }
+        finally
+        {
+            _isShowingGuide = false;
+            if (IsVisible && previousFocus is UIElement { IsVisible: true } element) element.Focus();
         }
     }
 
@@ -269,7 +338,7 @@ public partial class TranslatePage : UserControl
         NavigateToLine(next);
     }
 
-    private void NavigateToLine(LineModel next)
+    private void NavigateToLine(LineModel next, string editorPath = "Content.Translated")
     {
         _activeLine = next;
         ViewModel.ActiveSequenceNumber = next.SequenceNumber;
@@ -278,19 +347,18 @@ public partial class TranslatePage : UserControl
         Dispatcher.InvokeAsync(() =>
         {
             if (TranslatePanel.ItemContainerGenerator.ContainerFromItem(next) is not DependencyObject item) return;
-            FindEditor(item)?.Focus();
+            FindEditor(item, editorPath)?.Focus();
         }, DispatcherPriority.Loaded);
     }
 
-    private static TextBox? FindEditor(DependencyObject parent)
+    private static TextBox? FindEditor(DependencyObject parent, string editorPath)
     {
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
         {
             var child = VisualTreeHelper.GetChild(parent, i);
-            if (child is TextBox box &&
-                box.GetBindingExpression(TextBox.TextProperty)?.ParentBinding.Path?.Path ==
-                "Content.Translated") return box;
-            if (FindEditor(child) is { } editor) return editor;
+            if (child is TextBox { IsReadOnly: false } box &&
+                box.GetBindingExpression(TextBox.TextProperty)?.ParentBinding.Path?.Path == editorPath) return box;
+            if (FindEditor(child, editorPath) is { } editor) return editor;
         }
 
         return null;

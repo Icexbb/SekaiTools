@@ -33,6 +33,7 @@
                     <DockPanel LastChildFill="True">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="16,0,0,0">
                             <ui:Button x:Name="SaveButton" Content="保存" Icon="{ui:SymbolIcon Save24}"
+                                       ToolTip="保存 (Ctrl+S)"
                                        Click="SaveButton_OnClick" Appearance="Primary"
                                        IsEnabled="{c:Binding 'Events.Length!=0'}" Margin="0,0,8,8" />
                             <ui:Button Content="另存为…" Icon="{ui:SymbolIcon SaveCopy24}" Click="SaveAsButton_OnClick"
@@ -54,6 +55,9 @@
                                        Visibility="{c:Binding HasScript,FalseToVisibility=Collapsed}" />
                             <ui:Button Icon="{ui:SymbolIcon ArrowDownload24}" Click="OpenDownloadPageButton_OnClick"
                                        Margin="0,0,8,8" ToolTip="前往数据下载" AutomationProperties.Name="前往数据下载" />
+                            <ui:Button Content="使用说明" Icon="{ui:SymbolIcon BookOpen24}" Click="GuideButton_OnClick"
+                                       Margin="0,0,8,8" ToolTip="翻译使用说明 (F1)"
+                                       AutomationProperties.AutomationId="Translation.OpenGuide" />
                         </WrapPanel>
                     </DockPanel>
                     <Border Visibility="{c:Binding HasScript,FalseToVisibility=Collapsed}" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ST.Brush.Border}"
@@ -180,7 +184,8 @@
                                            Click="NextUntranslated_OnClick" Margin="0,0,8,8" ToolTip="下一未译 (Ctrl+Enter)"
                                            AutomationProperties.AutomationId="Translation.NextUntranslated"/>
                                 <ui:Button Content="下一提示" Icon="{ui:SymbolIcon Warning28}" Style="{StaticResource ST.Button}"
-                                           Click="NextWarning_OnClick" Margin="0,0,0,8" AutomationProperties.AutomationId="Translation.NextWarning"/>
+                                           Click="NextWarning_OnClick" Margin="0,0,0,8" ToolTip="下一提示 (Ctrl+Shift+Enter)"
+                                           AutomationProperties.AutomationId="Translation.NextWarning"/>
                             </control:WorkbenchPageToolbar>
                         </Grid>
                         <Border Margin="0,10,0,0" Padding="0,10,0,0" BorderThickness="0,1,0,0"

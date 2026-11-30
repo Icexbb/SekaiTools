@@ -109,7 +109,7 @@ internal static class Program
             File.WriteAllText(Path.Combine(directory, "translation-draft.json"), "broken");
             Check(store.ReadDraft() == null, "corrupt draft is ignored");
             store.DeleteDraft();
-            CheckUi(store, script);
+            CheckUi(store, script, args.Contains("--keyboard"));
         }
         finally
         {
@@ -302,12 +302,19 @@ internal static class Program
         Console.WriteLine("PASS dialog paste, selection replacement, submit validation and narrow content layout");
     }
 
-    private static void CheckUi(EditorSessionStore store, GameScript script)
+    private static void CheckUi(EditorSessionStore store, GameScript script, bool keyboardOnly)
     {
         var app = new Application();
         app.Resources.MergedDictionaries.Add(new Wpf.Ui.Markup.ThemesDictionary());
         app.Resources.MergedDictionaries.Add(new Wpf.Ui.Markup.ControlsDictionary());
-        CheckDialogInput();
+        foreach (var dictionary in new[] { "Tokens", "Palette.Light", "Controls" })
+        {
+            app.Resources.MergedDictionaries.Add(new ResourceDictionary
+            {
+                Source = new Uri($"/SekaiToolsGUI;component/Resources/Design/{dictionary}.xaml", UriKind.Relative)
+            });
+        }
+        if (!keyboardOnly) CheckDialogInput();
         var voiceA = new LineDialogModel(SekaiToolsBase.Story.StoryEvent.DialogStoryEvent.FromData(script.TalkData[0]))
         {
             VoiceScenarioId = "probe",
@@ -357,8 +364,13 @@ internal static class Program
         };
         window.Show();
         Pump();
-        CheckListZoom(window, page);
+        if (!keyboardOnly) CheckListZoom(window, page);
         CheckTabNavigation(page);
+        if (keyboardOnly)
+        {
+            window.Close();
+            return;
+        }
         var undo = Nodes(page).OfType<Wpf.Ui.Controls.Button>().Single(button => Equals(button.ToolTip, "撤销 (Ctrl+Z)"));
         var redo = Nodes(page).OfType<Wpf.Ui.Controls.Button>().Single(button => Equals(button.ToolTip, "重做 (Ctrl+Y / Ctrl+Shift+Z)"));
         Check(!undo.IsEnabled && !redo.IsEnabled, "history buttons initially disabled");
@@ -586,12 +598,16 @@ internal static class Program
         Check(Tab(first).Handled, "body Tab is handled by row navigation");
         Pump();
         Check(ReferenceEquals(Keyboard.FocusedElement, second), "body Tab skips row actions and names to next body");
-        var name = Nodes(page).OfType<System.Windows.Controls.TextBox>().Single(box => ReferenceEquals(box.DataContext, lines[0]) &&
-            box.GetBindingExpression(System.Windows.Controls.TextBox.TextProperty)?.ParentBinding.Path?.Path == "Character.Translated");
+        var name = Editor(lines[0], "Character.Translated");
+        var nextName = Editor(lines[1], "Character.Translated");
         name.Focus();
         Tab(name);
         Pump();
-        Check(ReferenceEquals(Keyboard.FocusedElement, second), "name Tab goes to next row body rather than current row body");
+        Check(ReferenceEquals(Keyboard.FocusedElement, nextName), "name Tab goes to the next name editor");
+        Check(Tab(nextName).Handled, "last name consumes Tab when only scene text follows");
+        Pump();
+        Check(ReferenceEquals(Keyboard.FocusedElement, nextName), "last name retains focus");
+        second.Focus();
         Tab(second);
         Pump();
         Check(ReferenceEquals(Keyboard.FocusedElement, Editor(lines[2])), "Tab includes next visible scene text body");
@@ -616,8 +632,9 @@ internal static class Program
         first.Focus();
         Pump();
 
-        System.Windows.Controls.TextBox Editor(LineModel line) => Nodes(page).OfType<System.Windows.Controls.TextBox>().Single(box => ReferenceEquals(box.DataContext, line) &&
-            box.GetBindingExpression(System.Windows.Controls.TextBox.TextProperty)?.ParentBinding.Path?.Path == "Content.Translated");
+        System.Windows.Controls.TextBox Editor(LineModel line, string path = "Content.Translated") =>
+            Nodes(page).OfType<System.Windows.Controls.TextBox>().Single(box => ReferenceEquals(box.DataContext, line) &&
+                box.GetBindingExpression(System.Windows.Controls.TextBox.TextProperty)?.ParentBinding.Path?.Path == path);
         static KeyEventArgs Tab(System.Windows.Controls.TextBox box)
         {
             var key = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(box)!, Environment.TickCount, Key.Tab)
