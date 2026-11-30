@@ -1,6 +1,6 @@
 @echo off
 setlocal DisableDelayedExpansion
-set "VERSION=1.17.0.1124"
+set "VERSION=1.18.0.1130"
 set "PROJECT_NAME=SekaiToolsGUI"
 set "BUILD_DIR=Build"
 
