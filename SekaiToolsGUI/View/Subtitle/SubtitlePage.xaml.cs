@@ -9,6 +9,7 @@ using SekaiToolsBase;
 using SekaiToolsCore.Process;
 using SekaiToolsGUI.Interface;
 using SekaiToolsGUI.Service;
+using SekaiToolsGUI.View.General;
 using SekaiToolsGUI.View.Subtitle.Components;
 using SekaiToolsGUI.ViewModel.Subtitle;
 using Wpf.Ui;
@@ -27,6 +28,12 @@ public partial class SubtitlePage : UserControl, IAppPage<SubtitleQueuePageModel
     private Task? _historyLoading;
     private bool _preparingResources;
     private SubtitlePageModel? _selectedState;
+
+    private async void GuideButton_OnClick(object sender, RoutedEventArgs e) =>
+        await ModuleGuide.ShowAsync(this, "轴机使用说明",
+            ("准备素材", "点击「添加」，选择视频、对应的剧本和翻译文件。可以开启同名文件自动选取。添加前确认剧本和译文通过配对检查。"),
+            ("识别时间轴", "任务按列表顺序自动处理。拖动未开始的任务可调整顺序，选中任务可查看识别进度和结果。只有视频时，可选择「纯视频时间轴（实验性）」识别对白起止时间，再手动填写翻译。"),
+            ("检查并输出字幕", "处理完成后，检查并按需编辑条目，点击「输出」保存 ASS 字幕。可以从「历史」打开之前的处理结果。"));
 
     public SubtitlePage()
     {

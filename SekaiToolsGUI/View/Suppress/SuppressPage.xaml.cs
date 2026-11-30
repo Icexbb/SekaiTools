@@ -24,6 +24,12 @@ public partial class SuppressPage : UserControl, IAppPage<SuppressPageModel>
     private readonly VideoSuppressionQueue _queue;
     private bool _preparingResources;
 
+    private async void GuideButton_OnClick(object sender, RoutedEventArgs e) =>
+        await ModuleGuide.ShowAsync(this, "压制使用说明",
+            ("选择输入与输出", "点击「添加」并选择视频。需要把字幕压入画面时再选字幕文件，只选视频时会转码。确认输出路径和编码设置后，点击「添加任务」。"),
+            ("查看队列和进度", "任务按顺序自动执行。可拖动未开始的任务调整顺序，也可选中等待中的任务修改设置。选中正在运行的任务可查看进度。"),
+            ("查看结果与日志", "在「已结束任务」中查看结果和输出路径。压制失败时，可在任务详情中查看完整任务日志。若压制环境准备失败，可点击「重新准备」。"));
+
     public SuppressPage() : this(SuppressPageModel.Instance, Queue)
     {
     }

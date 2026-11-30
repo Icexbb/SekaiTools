@@ -28,10 +28,14 @@
                     <RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <StackPanel Margin="0,0,0,8">
-                    <StackPanel Orientation="Horizontal">
-                        <ui:SymbolIcon Symbol="Video32" Margin="0,0,8,0" />
-                        <TextBlock Text="压制任务" FontSize="18" FontWeight="SemiBold" />
-                    </StackPanel>
+                    <DockPanel>
+                        <ui:Button DockPanel.Dock="Right" Content="使用说明" Icon="{ui:SymbolIcon BookOpen24}"
+                                   Click="GuideButton_OnClick" AutomationProperties.AutomationId="Encoding.OpenGuide" />
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <ui:SymbolIcon Symbol="Video32" Margin="0,0,8,0" />
+                            <TextBlock Text="压制任务" FontSize="18" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </DockPanel>
                     <TextBlock Text="添加后自动按顺序执行" Margin="0,6,0,0"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                     <TextBlock Text="{Binding QueueTimeEstimate}" Margin="0,6,0,0" TextWrapping="Wrap"

@@ -30,6 +30,12 @@ namespace SekaiToolsGUI.View.Download;
 
 public partial class DownloadPage : UserControl, IAppPage<DownloadPageModel>
 {
+    private async void GuideButton_OnClick(object sender, RoutedEventArgs e) =>
+        await ModuleGuide.ShowAsync(this, "下载使用说明",
+            ("查找剧情", "选择数据源，再按剧情分类、关键词或筛选条件查找条目。列表需要更新时，点击「刷新当前列表」。"),
+            ("把剧本加入下载列表", "可从单条结果添加，也可勾选多条后点击「加入已选」。「选择当前结果」会选中符合当前搜索和筛选条件的条目。"),
+            ("下载并查看文件", "在下载列表中确认保存目录和同名文件处理方式，再点击「开始下载」。下载后可打开下载文件夹，失败项可以重试。"));
+
     private static readonly HashSet<DownloadPage> ActiveDownloads = [];
     private static readonly object StoryDataLock = new();
     private readonly DownloadBatch _batch = new(Fetcher.Instance);

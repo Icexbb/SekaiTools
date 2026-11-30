@@ -19,6 +19,7 @@ using SekaiToolsBase.Story.Translation;
 using SekaiToolsConfiguration;
 using SekaiToolsGUI.Service;
 using SekaiToolsGUI.View.Download;
+using SekaiToolsGUI.View.General;
 using SekaiToolsGUI.View.Translate.Components;
 using SekaiToolsGUI.ViewModel.Download;
 using SekaiToolsGUI.ViewModel.Setting;
@@ -53,7 +54,6 @@ public partial class TranslatePage : UserControl
     private bool _isLoadingScript;
     private bool _isSaving;
     private bool _restoringDraft;
-    private bool _isShowingGuide;
 
     public TranslatePage() : this(new EditorSessionStore())
     {
@@ -192,59 +192,18 @@ public partial class TranslatePage : UserControl
 
     private async void GuideButton_OnClick(object sender, RoutedEventArgs e) => await ShowGuideAsync();
 
-    private async Task ShowGuideAsync()
-    {
-        if (_isShowingGuide || Window.GetWindow(this) is not MainWindow window) return;
-
-        var previousFocus = Keyboard.FocusedElement;
-        _isShowingGuide = true;
-        try
-        {
-            var content = new StackPanel();
-            AddSection("开始翻译",
-                "先载入 JSON 或 asset 剧本。已有译文用「载入译文」继续编辑。对照用的 TXT 通过「载入参考」打开。");
-            AddSection("编辑与检查",
-                "在每条的输入框编辑正文或角色名。用搜索和筛选定位条目，检查未译和提示，再保存为 TXT。正文支持 Enter 换行。");
-            AddSection("快捷键",
-                "Tab / Shift+Tab    下一条 / 上一条同栏输入框\n" +
-                "Ctrl+F    搜索原文、译文、角色或编号\n" +
-                "Ctrl+Enter    下一未译\n" +
-                "Ctrl+Shift+Enter    下一提示\n" +
-                "Ctrl+Z    撤销\n" +
-                "Ctrl+Y / Ctrl+Shift+Z    重做\n" +
-                "Ctrl+S / Ctrl+Shift+S    保存 / 另存为\n" +
-                "F1    打开使用说明");
-
-            await window.WindowContentDialogService.ShowSimpleDialogAsync(new SimpleContentDialogCreateOptions
-            {
-                Title = "翻译使用说明",
-                Content = content,
-                CloseButtonText = "关闭"
-            }, CancellationToken.None);
-
-            void AddSection(string heading, string body)
-            {
-                content.Children.Add(new TextBlock
-                {
-                    Text = heading,
-                    FontWeight = FontWeights.SemiBold,
-                    Margin = new Thickness(0, 0, 0, 4)
-                });
-                content.Children.Add(new TextBlock
-                {
-                    Text = body,
-                    TextWrapping = TextWrapping.Wrap,
-                    LineHeight = 22,
-                    Margin = new Thickness(0, 0, 0, 12)
-                });
-            }
-        }
-        finally
-        {
-            _isShowingGuide = false;
-            if (IsVisible && previousFocus is UIElement { IsVisible: true } element) element.Focus();
-        }
-    }
+    private Task ShowGuideAsync() => ModuleGuide.ShowAsync(this, "翻译使用说明",
+        ("开始翻译", "先载入 JSON 或 asset 剧本。已有译文用「载入译文」继续编辑。对照用的 TXT 通过「载入参考」打开。"),
+        ("编辑与检查", "在每条的输入框编辑正文或角色名。用搜索和筛选定位条目，检查未译和提示，再保存为 TXT。正文支持 Enter 换行。"),
+        ("快捷键",
+            "Tab / Shift+Tab    下一条 / 上一条同栏输入框\n" +
+            "Ctrl+F    搜索原文、译文、角色或编号\n" +
+            "Ctrl+Enter    下一未译\n" +
+            "Ctrl+Shift+Enter    下一提示\n" +
+            "Ctrl+Z    撤销\n" +
+            "Ctrl+Y / Ctrl+Shift+Z    重做\n" +
+            "Ctrl+S / Ctrl+Shift+S    保存 / 另存为\n" +
+            "F1    打开使用说明"));
 
     private void DecreaseTextSize_OnClick(object sender, RoutedEventArgs e) => ChangeListZoom(-1);
 

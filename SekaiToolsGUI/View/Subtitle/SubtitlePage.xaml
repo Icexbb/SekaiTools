@@ -53,10 +53,14 @@
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                    <ui:SymbolIcon Symbol="Video32" Margin="0,0,8,0" />
-                    <TextBlock Text="字幕任务" FontSize="18" FontWeight="SemiBold" />
-                </StackPanel>
+                <DockPanel Margin="0,0,0,8">
+                    <ui:Button DockPanel.Dock="Right" Content="使用说明" Icon="{ui:SymbolIcon BookOpen24}"
+                               Click="GuideButton_OnClick" AutomationProperties.AutomationId="Subtitle.OpenGuide" />
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <ui:SymbolIcon Symbol="Video32" Margin="0,0,8,0" />
+                        <TextBlock Text="字幕任务" FontSize="18" FontWeight="SemiBold" />
+                    </StackPanel>
+                </DockPanel>
                 <ui:PassiveScrollViewer Grid.Row="1" VerticalAlignment="Stretch" VerticalContentAlignment="Stretch"
                                         HorizontalScrollBarVisibility="Disabled">
                     <StackPanel>
