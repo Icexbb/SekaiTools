@@ -122,7 +122,6 @@ public partial class TranslatePageModel
     public string GetExportSummary(bool useV2)
     {
         return ProgressText + "\n" +
-               (UntranslatedCount > 0 ? $"{UntranslatedCount} 条未译正文将沿用原文。\n" : string.Empty) +
                (ExplicitEmptyCount > 0
                    ? useV2
                        ? $"{ExplicitEmptyCount} 条正文已标为留空，将导出为空白。\n"
