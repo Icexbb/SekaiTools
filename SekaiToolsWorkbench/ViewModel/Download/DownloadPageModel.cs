@@ -42,14 +42,22 @@ public class DownloadPageModel : ViewModelBase
     public IReadOnlyList<SourceData> OrderedSources => RankedSources ??
         new[] { CurrentSource }.Concat(SourceData.Where(source => source != CurrentSource)).ToArray();
 
-    public async Task UpdateSourcesAsync(bool automatic, Proxy proxy)
+    public async Task UpdateSourcesAsync(bool automatic, Proxy proxy, bool retryDiscovery = false)
     {
         _automatic = automatic;
-        await (_discovery ??= DiscoverAsync(proxy));
+        var discovery = _discovery ??= DiscoverAsync(proxy);
+        await discovery;
+        if (retryDiscovery && DiscoveryError != null)
+        {
+            if (ReferenceEquals(_discovery, discovery))
+                _discovery = DiscoverAsync(proxy);
+            await _discovery!;
+        }
         if (_automatic)
         {
-            var ranked = await (_ranking ??= RankAsync(proxy));
-            if (_automatic)
+            var ranking = _ranking ??= RankAsync(proxy);
+            var ranked = await ranking;
+            if (_automatic && ReferenceEquals(_ranking, ranking))
                 RankedSources = ranked;
         }
         else
@@ -61,20 +69,20 @@ public class DownloadPageModel : ViewModelBase
 
     private async Task DiscoverAsync(Proxy proxy)
     {
-        using var fetcher = new Fetcher();
-        fetcher.SetProxy(proxy);
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(4));
         try
         {
-            var json = await fetcher.Fetch(NetworkEndpoints.Current.Resources.SourceListUrl, timeout.Token);
+            using var fetcher = new Fetcher();
+            fetcher.SetProxy(proxy);
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(4));
+            var json = await fetcher.FetchOnceAsync(NetworkEndpoints.Current.Resources.SourceListUrl, timeout.Token);
             SourceData = JsonSerializer.Deserialize<SourceData[]>(json) is { Length: > 0 } sources
                 ? sources
                 : throw new InvalidDataException("数据源列表为空。");
+            DiscoveryError = null;
         }
         catch (Exception error)
         {
             DiscoveryError = error;
-            SourceData = _defaultSources;
         }
     }
 

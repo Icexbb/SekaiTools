@@ -15,6 +15,26 @@ public sealed class StoryDownloadTests
 {
     [DesktopFact]
     [Trait("Category", "Functional")]
+    public void UI_DOWNLOAD_预取失败后在下载页重试并提示()
+    {
+        using var server = new LoopbackHttpFixture { Response = _ => null };
+        using var app = new ApplicationFixture("UI-DOWNLOAD-SOURCE-FAILURE", "Functional");
+        var config = Path.Combine(app.Data.Root, "network-endpoints.json");
+        File.WriteAllText(config, File.ReadAllText(config).Replace(":9/", $":{server.Port}/"));
+        const string errorTitle = "数据源获取失败";
+        app.Start();
+        WaitHelper.Until(() => server.Requests.Any(request => request.Contains("/sources.json ")), "启动时静默预取");
+        Assert.Null(app.Window!.FindFirstDescendant(cf => cf.ByName(errorTitle)));
+
+        app.Navigate("MainWindow.Navigation.StoryDownload", "StoryDownload.Root");
+        WaitHelper.Until(() => app.Window!.FindFirstDescendant(cf => cf.ByName(errorTitle)), "重试失败后显示提示");
+        Assert.Equal(2, server.Requests.Count(request => request.Contains("/sources.json ")));
+        var refresh = app.Finder.ById(app.Window!, "StoryDownload.RefreshButton");
+        WaitHelper.Until(() => refresh.IsEnabled, "内置数据源可以继续使用");
+    }
+
+    [DesktopFact]
+    [Trait("Category", "Functional")]
     public void UI_DOWNLOAD_001_本地数据源刷新搜索及空结果恢复()
     {
         using var server = new LoopbackHttpFixture();
@@ -52,11 +72,14 @@ public sealed class StoryDownloadTests
             : request.Contains("/master/unitStories.json ") ? stories
             : request.Contains("/assets/fixture-scenario.asset ") ? Volatile.Read(ref assetMode) == 0 ? null : script
             : request.StartsWith("GET /master/", StringComparison.Ordinal) ? "[]" : null;
-        app.Step("启动与下载页", "正常获取本地数据源并加载页面", () =>
+        app.Step("启动与下载页", "启动预取一次，打开下载页时复用结果", () =>
         {
             app.Start();
+            WaitHelper.Until(() => server.Requests.Any(request => request.Contains("/sources.json ")), "启动时预取数据源");
             app.Navigate("MainWindow.Navigation.StoryDownload", "StoryDownload.Root");
-            WaitHelper.Until(() => server.Requests.Any(request => request.Contains("/sources.json ")), "数据源请求完成");
+            var refresh = app.Finder.ById(app.Window!, "StoryDownload.RefreshButton");
+            WaitHelper.Until(() => refresh.IsEnabled, "当前剧情列表完成初始化");
+            Assert.Single(server.Requests.Where(request => request.Contains("/sources.json ")));
         });
         app.Step("刷新列表", "通过真实刷新按钮获取主线样本", () =>
         {

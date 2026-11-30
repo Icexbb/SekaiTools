@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using SekaiToolsBase;
 using SekaiToolsGUI.Service;
 using SekaiToolsGUI.View.General;
+using SekaiToolsGUI.ViewModel.Download;
 using SekaiToolsGUI.ViewModel.Setting;
 using Updater;
 
@@ -70,6 +71,7 @@ public partial class App : Application
         }
 
         DeveloperModeService.Instance.Initialize();
+        _ = PrefetchDownloadSourcesAsync();
         if (SekaiToolsConfiguration.ApplicationPaths.Current.TestRoot is { } testRoot)
         {
             var paths = SekaiToolsConfiguration.ApplicationPaths.Current;
@@ -86,6 +88,19 @@ public partial class App : Application
             WindowsNotificationService.Initialize();
         base.OnStartup(e);
         AssemblyResolver.FlushDiagnostics();
+    }
+
+    private static async Task PrefetchDownloadSourcesAsync()
+    {
+        try
+        {
+            var settings = SettingPageModel.Instance;
+            await DownloadPageModel.Instance.UpdateSourcesAsync(settings.DownloadSourceMode == 1, settings.GetProxy());
+        }
+        catch (Exception exception)
+        {
+            Logger.Log($"启动时预取下载源失败: {exception.Message}", LogLevel.Debug);
+        }
     }
 
     private static bool DeferStartupForUpdate()

@@ -3,7 +3,6 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
-using System.Windows.Data;
 using System.Windows.Threading;
 using Microsoft.Extensions.Logging;
 using Microsoft.Win32;
@@ -62,6 +61,8 @@ public partial class DownloadPage : UserControl, IAppPage<DownloadPageModel>
     private SourceData? _refreshSourceOverride;
     private Task? _sourceUpdateTask;
     private bool _sourceDiscoveryErrorShown;
+    private bool _sourceSelectionReady;
+    private SourceData[]? _catalogSources;
 
     public DownloadPage() : this(true)
     {
@@ -97,33 +98,58 @@ public partial class DownloadPage : UserControl, IAppPage<DownloadPageModel>
         DirectoryText.Text = _downloadDirectory ?? SettingPageModel.Instance.DownloadDirectory;
         var automatic = SettingPageModel.Instance.DownloadSourceMode == 1;
         SourcePicker.Visibility = automatic ? Visibility.Collapsed : Visibility.Visible;
-        _sourceUpdateTask = UpdateSourceModeAsync();
+        if (_sourceUpdateTask is not { IsCompleted: false })
+            _sourceUpdateTask = UpdateSourceModeAsync();
         await _sourceUpdateTask;
     }
 
     private async Task UpdateSourceModeAsync()
     {
-        var previousRank = ViewModel.RankedSources;
         var settings = SettingPageModel.Instance;
         var automatic = settings.DownloadSourceMode == 1;
+        _sourceSelectionReady = false;
         BrowserPane.IsEnabled = false;
+        BoxSource.IsEnabled = false;
+        RefreshButton.IsEnabled = false;
+        if (_catalogSources == null)
+        {
+            LoadingMessage.Text = "正在获取数据源…";
+            LoadingPanel.Visibility = Visibility.Visible;
+        }
         try
         {
             await Dispatcher.Yield(DispatcherPriority.Background);
-            await ViewModel.UpdateSourcesAsync(automatic, settings.GetProxy());
-            if (ViewModel.DiscoveryError is { } error && !_sourceDiscoveryErrorShown)
+            Exception? sourceError;
+            try
+            {
+                await ViewModel.UpdateSourcesAsync(automatic, settings.GetProxy(), retryDiscovery: true);
+                sourceError = ViewModel.DiscoveryError;
+            }
+            catch (Exception error)
+            {
+                sourceError = error;
+            }
+
+            // Let ItemsSource settle before synchronizing the selection. Binding changes never switch catalogs.
+            await Dispatcher.Yield(DispatcherPriority.DataBind);
+            BoxSource.SetCurrentValue(ComboBox.SelectedIndexProperty, ViewModel.CurrentSourceIndex);
+            if (sourceError == null) _sourceDiscoveryErrorShown = false;
+            else if (!_sourceDiscoveryErrorShown &&
+                     Application.Current.MainWindow is MainWindow window && window.IsCurrentPage(this))
             {
                 _sourceDiscoveryErrorShown = true;
-                SnackService.Show("数据源获取失败", "已使用内置数据源。" + error.Message,
+                SnackService.Show("数据源获取失败", $"当前数据源：{ViewModel.CurrentSource.SourceName}。{sourceError.Message}",
                     ControlAppearance.Caution, new SymbolIcon(SymbolRegular.CloudDismiss24), TimeSpan.FromSeconds(5));
-                Log.Logger.LogWarning(error, "Download source discovery failed");
+                Log.Logger.LogWarning(sourceError, "Download source discovery failed");
             }
-            if (previousRank != ViewModel.RankedSources)
-                await ReloadSourceTabsAsync();
+            await ApplyCatalogSourcesAsync();
         }
         finally
         {
+            _sourceSelectionReady = true;
             BrowserPane.IsEnabled = true;
+            BoxSource.IsEnabled = true;
+            RefreshButton.IsEnabled = true;
         }
     }
 
@@ -437,6 +463,7 @@ public partial class DownloadPage : UserControl, IAppPage<DownloadPageModel>
 
     private async void StoryTypeSelector_OnSelected(object sender, SelectionChangedEventArgs e)
     {
+        if (!_sourceSelectionReady) return;
         await SelectIndexAsync(BoxStoryType.SelectedIndex);
     }
 
@@ -468,7 +495,7 @@ public partial class DownloadPage : UserControl, IAppPage<DownloadPageModel>
             if (version != _selectionVersion) return;
             if (!_storyInitializationTasks.TryGetValue(index, out var initialization))
             {
-                var sources = ViewModel.RankedSources ?? [ViewModel.CurrentSource];
+                var sources = _catalogSources ?? [ViewModel.CurrentSource];
                 var sourceVersion = _sourceVersion;
                 initialization = Task.Run(() =>
                 {
@@ -536,26 +563,19 @@ public partial class DownloadPage : UserControl, IAppPage<DownloadPageModel>
         };
     }
 
-    private void SourceSelector_OnTargetUpdated(object sender, DataTransferEventArgs e)
-    {
-        if (e.Property == ItemsControl.ItemsSourceProperty)
-            Dispatcher.BeginInvoke(DispatcherPriority.DataBind, new Action(() =>
-            {
-                var selectedIndex = ViewModel.CurrentSourceIndex;
-                BoxSource.SetCurrentValue(Selector.SelectedIndexProperty, -1);
-                BoxSource.SetCurrentValue(Selector.SelectedIndexProperty, selectedIndex);
-            }));
-    }
-
     private async void SourceSelector_OnSelected(object sender, SelectionChangedEventArgs e)
     {
-        if (BoxSource.SelectedItem is not SourceData || ContentCard == null) return;
+        if (!_sourceSelectionReady || BoxSource.SelectedItem is not SourceData ||
+            BoxSource.SelectedIndex == ViewModel.CurrentSourceIndex) return;
         ViewModel.CurrentSourceIndex = BoxSource.SelectedIndex;
-        await ReloadSourceTabsAsync();
+        await ApplyCatalogSourcesAsync();
     }
 
-    private async Task ReloadSourceTabsAsync()
+    private async Task ApplyCatalogSourcesAsync()
     {
+        SourceData[] sources = ViewModel.RankedSources ?? [ViewModel.CurrentSource];
+        if (_catalogSources?.SequenceEqual(sources) == true) return;
+        _catalogSources = sources;
         ++_selectionVersion;
         ++_sourceVersion;
         _storyTabs.Clear();
