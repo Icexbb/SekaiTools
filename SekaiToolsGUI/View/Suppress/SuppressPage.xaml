@@ -19,9 +19,11 @@
     </UserControl.Resources>
     <Grid Margin="10">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="260" MinWidth="220" /><ColumnDefinition Width="*" MinWidth="360" />
+            <ColumnDefinition Width="260" MinWidth="220" MaxWidth="350" />
+            <ColumnDefinition Width="10" />
+            <ColumnDefinition Width="*" MinWidth="360" />
         </Grid.ColumnDefinitions>
-        <ui:Card Grid.Column="0" Padding="10" Margin="0,0,10,0" VerticalAlignment="Stretch"
+        <ui:Card Grid.Column="0" Padding="10" VerticalAlignment="Stretch"
                  VerticalContentAlignment="Stretch" HorizontalContentAlignment="Stretch">
             <Grid>
                 <Grid.RowDefinitions>
@@ -106,7 +108,10 @@
                 </Grid>
             </Grid>
         </ui:Card>
-        <Grid Grid.Column="1">
+        <GridSplitter Grid.Column="1" Style="{StaticResource ST.TaskPaneSplitter}"
+                      AutomationProperties.AutomationId="Encoding.TaskPaneSplitter"
+                      AutomationProperties.Name="调整压制任务栏宽度" />
+        <Grid Grid.Column="2">
             <TextBlock Text="添加任务，或从左侧选择任务查看压制进度与结果" TextWrapping="Wrap" VerticalAlignment="Center"
                        HorizontalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                        Visibility="{c:Binding !HasSelection, FalseToVisibility=Collapsed}" />
