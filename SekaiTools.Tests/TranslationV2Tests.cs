@@ -77,6 +77,27 @@ public class TranslationV2Tests
         Assert.Contains("@dialog:001[]", model.Export());
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SavingUntranslatedBodiesKeepsThemEmptyAndPreservesEntryOrder(bool useV2)
+    {
+        var script = CreateScript();
+        var model = new TranslatePageModel();
+        model.LoadScript(script, "script.json");
+
+        var exported = model.Export(useV2);
+        Assert.DoesNotContain("横幅", exported);
+        Assert.DoesNotContain("原文", exported);
+        var saved = Load(exported);
+        Assert.True(saved.IsApplicable(script));
+        Assert.Collection(saved.ForScript(script),
+            entry => Assert.Empty(Assert.IsType<EffectTranslate>(entry).Body),
+            entry => Assert.Empty(Assert.IsType<DialogTranslate>(entry).Body));
+        model.LoadTranslation(saved, "translation.txt");
+        Assert.Equal(exported, model.Export(useV2));
+    }
+
     private static Script CreateScript()
     {
         return new Script

@@ -264,8 +264,8 @@ public partial class TranslatePageModel : ViewModelBase
         var values = Events.Select(line => line switch
         {
             LineDialogModel dialog => (Translation)new DialogTranslate(dialog.Character.Result,
-                dialog.Content.Result.Trim()),
-            LineEffectModel effect => new EffectTranslate(effect.Content.Result),
+                dialog.Content.Translated),
+            LineEffectModel effect => new EffectTranslate(effect.Content.Translated),
             _ => throw new InvalidOperationException("未知翻译条目")
         }).ToArray();
         return TranslationFormatV2.Export(_loadedScript ?? throw new InvalidOperationException("请先载入剧本"), values);

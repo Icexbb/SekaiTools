@@ -4,6 +4,8 @@ namespace SekaiToolsBase.Story.Translation;
 
 public class TranslationData
 {
+    public const string LegacyEmptyEffect = "#@empty-effect";
+
     public readonly List<Translation> Translations = [];
     private readonly List<TranslationFormatV2.Entry> _entries = [];
 
@@ -24,10 +26,17 @@ public class TranslationData
             return;
         }
 
-        fileStrings = fileStrings.Where(l => l.Trim().Length > 0).Where(l => !l.StartsWith('#')).Select(l => l.Trim())
+        fileStrings = fileStrings.Where(l => l.Trim().Length > 0)
+            .Where(l => !l.StartsWith('#') || l.TrimEnd() == LegacyEmptyEffect).Select(l => l.Trim())
             .ToList();
         fileStrings.ForEach(line =>
         {
+            if (line == LegacyEmptyEffect)
+            {
+                Translations.Add(new EffectTranslate(string.Empty));
+                return;
+            }
+
             if (!line.Contains('：'))
             {
                 Translations.Add(new EffectTranslate(line.Replace("\\N", "\n")));

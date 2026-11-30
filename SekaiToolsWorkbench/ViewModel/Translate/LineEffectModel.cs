@@ -22,7 +22,9 @@ public class LineEffectModel : LineModel
         set => SetProperty(value);
     }
 
-    public override string Result => TranslationText.Normalize(Content.Result).Replace("\n", "\\N");
+    public override string Result => string.IsNullOrWhiteSpace(Content.Translated)
+        ? TranslationData.LegacyEmptyEffect
+        : TranslationText.Normalize(Content.Translated).Replace("\n", "\\N");
     public bool ContentTranslateChangedEnabled { get; set; } = true;
 
     private void OnContentPropertyChanged(object? sender, PropertyChangedEventArgs e)

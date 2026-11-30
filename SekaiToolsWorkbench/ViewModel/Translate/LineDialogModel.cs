@@ -203,7 +203,7 @@ public partial class LineDialogModel : LineModel
 public partial class LineDialogModel
 {
     public override string Result =>
-        $"{Character.Result.Trim()}：{TranslationText.Normalize(Content.Result).Replace("\n", "\\N")}" +
+        $"{Character.Result.Trim()}：{TranslationText.Normalize(Content.Translated).Replace("\n", "\\N")}" +
         (EndLine ? "\n" : "");
 
     private int CharacterId { get; }
