@@ -81,7 +81,7 @@ public partial class SubtitlePage : UserControl, IAppPage<SubtitleQueuePageModel
             if (!_checkedSavedProgress)
             {
                 _checkedSavedProgress = true;
-                var saved = SubtitleRecoveryStore.TakeOnce().Where(item => MaterialsExist(item.State)).ToList();
+                var saved = SubtitleRecoveryStore.TakeOnce();
                 if (saved.Count > 0)
                 {
                     ViewModel.IsDialogOpen = true;
@@ -401,12 +401,6 @@ public partial class SubtitlePage : UserControl, IAppPage<SubtitleQueuePageModel
         }
 
         _instance = null;
-    }
-
-    private static bool MaterialsExist(ProcessingState state)
-    {
-        return File.Exists(state.VideoFilePath) &&
-               File.Exists(state.ScriptFilePath) && File.Exists(state.TranslateFilePath);
     }
 
     private static bool SameMaterials(SubtitlePageModel left, SubtitlePageModel right)

@@ -210,7 +210,7 @@ internal sealed class ExperimentPersistence(string directory, Config config, str
                 throw new InvalidDataException("Factory checkpoint compatibility differs");
             return copy;
         }
-        copy.Metadata = copy.Metadata! with { ConfigHash = _experimentHash! };
+        copy.Metadata = copy.Metadata! with { ConfigHash = _experimentHash!, CaptureIdentity = _experimentHash };
         if (ProcessingStateCompatibility.ValidateAndMigrate(copy, config, _metadata).CanRestore)
             throw new InvalidDataException("Product configuration accepted an experiment checkpoint");
         return copy;
@@ -224,7 +224,11 @@ internal sealed class ExperimentPersistence(string directory, Config config, str
             return Clone(experiment); // No identity or ConfigHash normalization.
         }
         if (_metadata == null || experiment.Version != ProcessingStateCompatibility.CurrentVersion ||
-            experiment.Metadata != (_metadata with { ConfigHash = _experimentHash! }))
+            JsonSerializer.Serialize(experiment.Metadata) != JsonSerializer.Serialize(_metadata with
+            {
+                ConfigHash = _experimentHash!,
+                CaptureIdentity = _experimentHash
+            }))
             throw new InvalidDataException("Checkpoint input or gray runtime identity differs");
         if (ProcessingStateCompatibility.ValidateAndMigrate(experiment, config, _metadata).CanRestore)
             throw new InvalidDataException("Untagged product checkpoint entered the experiment");

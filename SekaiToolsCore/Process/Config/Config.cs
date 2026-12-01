@@ -14,11 +14,11 @@ public class Config
     )
     {
         if (!Path.Exists(videoFilePath))
-            throw new FileNotFoundException("Video file not found.", videoFilePath);
+            throw new FileNotFoundException($"找不到视频文件：{videoFilePath}", videoFilePath);
         if (!Path.Exists(scriptFilePath))
-            throw new FileNotFoundException("Script file not found.", scriptFilePath);
+            throw new FileNotFoundException($"找不到剧本文件：{scriptFilePath}", scriptFilePath);
         if (translateFilePath != "" && !Path.Exists(translateFilePath))
-            throw new FileNotFoundException("Translation file not found.", translateFilePath);
+            throw new FileNotFoundException($"找不到翻译文件：{translateFilePath}", translateFilePath);
 
         VideoFilePath = videoFilePath;
         ScriptFilePath = scriptFilePath;

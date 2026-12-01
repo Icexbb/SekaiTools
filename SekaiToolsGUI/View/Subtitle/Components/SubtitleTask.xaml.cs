@@ -39,6 +39,7 @@ public partial class SubtitleTask : UserControl
     private bool _disposed;
     private bool _isResetting;
     private bool _previewEnabled;
+    private CancellationTokenSource? _recognitionPreparation;
 
     public SubtitleTask() : this(new SubtitlePageModel())
     {
@@ -88,27 +89,30 @@ public partial class SubtitleTask : UserControl
             await RunTimingOnlyAsync();
             return;
         }
-        if (!ViewModel.CanStart || !File.Exists(ViewModel.VideoFilePath) ||
-            !File.Exists(ViewModel.ScriptFilePath) || !File.Exists(ViewModel.TranslateFilePath))
-            throw new FileNotFoundException("字幕任务的视频、剧本或翻译文件不存在");
-
         ViewModel.HasNotStarted = false;
         ViewModel.IsRunning = true;
+        using var preparation = new CancellationTokenSource();
+        _recognitionPreparation = preparation;
         try
         {
-            StartProcess(ProgressStore.GetSaveKey(ViewModel.VideoFilePath, ViewModel.ScriptFilePath,
-                ViewModel.TranslateFilePath), savedState);
+            var config = CreateConfig(savedState);
+            await StartProcessAsync(ProgressStore.GetSaveKey(config.VideoFilePath, config.ScriptFilePath,
+                config.TranslateFilePath), savedState, config, preparation.Token);
             if (_recognitionSession != null) await _recognitionSession.WaitAsync();
             await _resultQueue.FlushAsync();
         }
         finally
         {
+            _recognitionPreparation = null;
+            ViewModel.IsRunning = false;
+            ViewModel.IsCanceling = false;
             ReleaseSubtitlePowerRequest();
         }
     }
 
     internal void RequestStop()
     {
+        _recognitionPreparation?.Cancel();
         _timingCancellation?.Cancel();
         _recognitionSession?.Stop();
     }
@@ -139,21 +143,11 @@ public partial class SubtitleTask : UserControl
     internal async Task LoadHistoryStateAsync(ProcessingState state)
     {
         ViewModel.HasExportableResult = false;
-        var settings = _settings;
         try
         {
+            var config = CreateConfig(state);
             _recognitionSession?.Dispose();
-            var config = new Config(
-                state.VideoFilePath,
-                state.ScriptFilePath,
-                state.TranslateFilePath,
-                settings.GetStyleFontConfig(),
-                settings.GetExportStyleConfig(),
-                settings.GetTypewriterSetting(),
-                GetMatchingThreshold(),
-                GetRecognitionOptions(state)
-            );
-            var captureFactory = GetCaptureFactory(state);
+            var captureFactory = GetCaptureFactoryForSettings(state, _settings);
             var resources = ResourceManager.Instance;
             var processor = await Task.Run(() =>
             {
@@ -203,6 +197,7 @@ public partial class SubtitleTask : UserControl
             ViewModel.IsPartial = false;
             ViewModel.IsFailed = true;
             ViewModel.HasNotStarted = false;
+            Logger.Log($"无法重载字幕任务: {ex.Message}", LogLevel.Warning);
             SnackService.Show("错误", $"加载历史记录失败: {ex.Message}", ControlAppearance.Danger,
                 new SymbolIcon(SymbolRegular.DocumentDismiss24), new TimeSpan(0, 0, 5));
         }
@@ -271,6 +266,7 @@ public partial class SubtitleTask : UserControl
 
     private void StopButton_OnClick(object sender, RoutedEventArgs e)
     {
+        _recognitionPreparation?.Cancel();
         StopProcess();
         ViewModel.IsCanceling = true;
     }
@@ -655,6 +651,15 @@ public partial class SubtitleTask
         return JsonSerializer.Deserialize<MatchingThreshold>(json);
     }
 
+    private Config CreateConfig(ProcessingState? state)
+    {
+        return new Config(
+            ViewModel.VideoFilePath, ViewModel.ScriptFilePath, ViewModel.TranslateFilePath,
+            _settings.GetStyleFontConfig(), _settings.GetExportStyleConfig(), _settings.GetTypewriterSetting(),
+            state?.StopReason == ProcessStopReason.Completed ? null : GetMatchingThreshold(),
+            GetRecognitionOptionsForSettings(state, _settings));
+    }
+
     private static bool UsePeriodicCapture(ProcessingState? savedState, SettingPageModel settings)
     {
         return savedState != null
@@ -662,21 +667,11 @@ public partial class SubtitleTask
             : settings.RecognitionPeriodicColor;
     }
 
-    private static RecognitionPerformanceOptions GetRecognitionOptions(ProcessingState? savedState)
-    {
-        return GetRecognitionOptionsForSettings(savedState, SettingPageModel.Instance);
-    }
-
     private static RecognitionPerformanceOptions GetRecognitionOptionsForSettings(ProcessingState? savedState,
         SettingPageModel settings)
     {
         var options = settings.GetRecognitionPerformanceOptions();
         return UsePeriodicCapture(savedState, settings) ? options with { PrepareGrayFrames = false } : options;
-    }
-
-    private static IVideoCaptureFactory? GetCaptureFactory(ProcessingState? savedState)
-    {
-        return GetCaptureFactoryForSettings(savedState, SettingPageModel.Instance);
     }
 
     private static IVideoCaptureFactory? GetCaptureFactoryForSettings(ProcessingState? savedState,
@@ -689,163 +684,159 @@ public partial class SubtitleTask
         return PeriodicColorCaptureFactory.ForCurrentRuntime();
     }
 
-    private void StartProcess(string saveKey, ProcessingState? resumeState)
+    private async Task StartProcessAsync(string saveKey, ProcessingState? resumeState, Config config,
+        CancellationToken token)
     {
         ViewModel.HasExportableResult = false;
         ViewModel.DialogCurrent = 0;
         ViewModel.BannerCurrent = 0;
         ViewModel.MarkerCurrent = 0;
-        var settings = _settings;
-
         Logger.Log(
             $"开始处理: 视频={ViewModel.VideoFilePath}, 剧本={ViewModel.ScriptFilePath}, 翻译={ViewModel.TranslateFilePath}");
         try
         {
             _recognitionSession?.Dispose();
             ViewModel.IsRunning = true;
-            var session = new SubtitleRecognitionSession(new Config(
-                    ViewModel.VideoFilePath,
-                    ViewModel.ScriptFilePath,
-                    ViewModel.TranslateFilePath,
-                    settings.GetStyleFontConfig(),
-                    settings.GetExportStyleConfig(),
-                    settings.GetTypewriterSetting(),
-                    GetMatchingThreshold(),
-                    GetRecognitionOptionsForSettings(resumeState, _settings)
-                ), new VideoProcessCallbacks
+            var callbacks = new VideoProcessCallbacks
+            {
+                OnTaskFinished = () =>
                 {
-                    OnTaskFinished = () =>
+                    _resultQueue.FlushAsync().GetAwaiter().GetResult();
+                    ReleaseSubtitlePowerRequest();
+                    Dispatcher.Invoke(() =>
                     {
-                        _resultQueue.FlushAsync().GetAwaiter().GetResult();
-                        ReleaseSubtitlePowerRequest();
-                        Dispatcher.Invoke(() =>
+                        ViewModel.IsRunning = false;
+                        ViewModel.IsCanceling = false;
+                        var stopReason = VideoProcessor?.StopReason;
+                        var resultReport = VideoProcessor?.ResultReport;
+                        ViewModel.HasExportableResult = resultReport?.CanExport == true;
+                        if (stopReason == ProcessStopReason.Canceled)
                         {
-                            ViewModel.IsRunning = false;
-                            ViewModel.IsCanceling = false;
-                            var stopReason = VideoProcessor?.StopReason;
-                            var resultReport = VideoProcessor?.ResultReport;
-                            ViewModel.HasExportableResult = resultReport?.CanExport == true;
-                            if (stopReason == ProcessStopReason.Canceled)
-                            {
-                                ViewModel.IsCanceled = true;
-                                Logger.Log(ViewModel.CanOutput ? "处理已由用户取消，可输出当前结果" : "处理已由用户取消，未识别到可导出的字幕事件");
-                                SnackService.Show("提示", ViewModel.CanOutput
-                                        ? "处理已取消，可以输出当前结果进行人工复核"
-                                        : "处理已取消，未识别到可导出的字幕事件",
-                                    ControlAppearance.Info,
-                                    new SymbolIcon(SymbolRegular.Info24), new TimeSpan(0, 0, 4));
-                            }
-                            else if (stopReason == ProcessStopReason.Completed &&
-                                     resultReport is { Outcome: ProcessingOutcome.Complete, CanExport: true })
-                            {
-                                ViewModel.IsFinished = true;
-                                ProcessView.ProgressBarProgression.Value = 1;
-                                ViewModel.Progress = 1;
-                                ProcessView.ProgressBarProgression.Maximum = 1;
-                                ProcessView.TextBlockProgression.Text = $"{1:P}";
-                                Logger.Log("处理成功完成");
-                                SnackService.Show("成功", "运行结束", ControlAppearance.Success,
-                                    new SymbolIcon(SymbolRegular.DocumentCheckmark24), new TimeSpan(0, 0, 3));
-                            }
-                            else if (resultReport is { CanExport: true })
-                            {
-                                ViewModel.IsPartial = true;
-                                Logger.Log($"处理部分完成: {resultReport.Summary}", LogLevel.Warning);
-                                SnackService.Show("警告",
-                                    $"处理未完整结束，已识别 {resultReport.RecognizedTotal}/{resultReport.Total} 项，可输出当前结果进行人工复核",
-                                    ControlAppearance.Caution,
-                                    new SymbolIcon(SymbolRegular.Warning24), new TimeSpan(0, 0, 5));
-                            }
-                            else
-                            {
-                                ViewModel.IsFailed = true;
-                                var errorMsg = stopReason switch
-                                {
-                                    ProcessStopReason.Completed => "未识别到可导出的字幕事件",
-                                    ProcessStopReason.ReadFailed => "视频读帧失败",
-                                    ProcessStopReason.ExceptionThreshold => "异常过多，自动中止",
-                                    ProcessStopReason.CaptureError => "视频捕获设备出错",
-                                    ProcessStopReason.UnexpectedError => "视频处理发生未预期错误",
-                                    _ => "未知错误"
-                                };
-                                Logger.Log($"处理异常结束: {stopReason}", LogLevel.Warning);
-                                SnackService.Show("错误", errorMsg, ControlAppearance.Danger,
-                                    new SymbolIcon(SymbolRegular.DocumentDismiss24), new TimeSpan(0, 0, 3));
-                            }
-
-                            if (ProcessView.EventTimelineEditor.ViewModel.HasPlaybackPreviewInfo)
-                                ProcessView.EventTimelineEditor.ViewModel.PlaybackStatus = "识别已结束";
-                            ProcessView.TextBlockEta.Text = "";
-                        });
-                    },
-                    OnTaskStarted = () =>
-                    {
-                        Dispatcher.Invoke(() =>
+                            ViewModel.IsCanceled = true;
+                            Logger.Log(ViewModel.CanOutput ? "处理已由用户取消，可输出当前结果" : "处理已由用户取消，未识别到可导出的字幕事件");
+                            SnackService.Show("提示", ViewModel.CanOutput
+                                    ? "处理已取消，可以输出当前结果进行人工复核"
+                                    : "处理已取消，未识别到可导出的字幕事件",
+                                ControlAppearance.Info,
+                                new SymbolIcon(SymbolRegular.Info24), new TimeSpan(0, 0, 4));
+                        }
+                        else if (stopReason == ProcessStopReason.Completed &&
+                                 resultReport is { Outcome: ProcessingOutcome.Complete, CanExport: true })
                         {
-                            ViewModel.IsFinished = false;
-                            ViewModel.IsCanceled = false;
-                            ViewModel.IsFailed = false;
-                            ViewModel.IsPartial = false;
-                            ViewModel.IsCanceling = false;
-                            ViewModel.IsRunning = true;
-                            ViewModel.HasNotStarted = false;
-                            var contentLength = VideoProcessor?.ContentLength;
-                            if (contentLength != null)
-                            {
-                                ViewModel.DialogTotal = contentLength.Dialog;
-                                ViewModel.BannerTotal = contentLength.Banner;
-                                ViewModel.MarkerTotal = contentLength.Marker;
-                            }
-                            else
-                            {
-                                ViewModel.DialogTotal = 0;
-                                ViewModel.BannerTotal = 0;
-                                ViewModel.MarkerTotal = 0;
-                            }
-                        });
-                    },
-                    OnProgress = progression => { OnProgressChanged(progression); },
-                    OnFramePreview = (frame, frameIndex) =>
-                    {
-                        Dispatcher.Invoke(() =>
+                            ViewModel.IsFinished = true;
+                            ProcessView.ProgressBarProgression.Value = 1;
+                            ViewModel.Progress = 1;
+                            ProcessView.ProgressBarProgression.Maximum = 1;
+                            ProcessView.TextBlockProgression.Text = $"{1:P}";
+                            Logger.Log("处理成功完成");
+                            SnackService.Show("成功", "运行结束", ControlAppearance.Success,
+                                new SymbolIcon(SymbolRegular.DocumentCheckmark24), new TimeSpan(0, 0, 3));
+                        }
+                        else if (resultReport is { CanExport: true })
                         {
-                            if (ViewModel.ShowPreview && VideoProcessor != null)
-                            {
-                                ViewModel.FramePreviewImage = frame.ToBitmapSource();
-                                ProcessView.EventTimelineEditor.UpdateRecognitionPreviewInfo(frameIndex,
-                                    VideoProcessor.VideoInfo, ViewModel.IsRunning);
-                            }
-                        });
-                    },
-                    IsPreviewEnabled = () => Volatile.Read(ref _previewEnabled),
-                    OnNewDialog = LinePanel_AddDialogLine,
-                    OnNewBanner = LinePanel_AddBannerLine,
-                    OnNewMarker = LinePanel_AddMarkerLine,
-                    OnException = e =>
-                    {
-                        Logger.Log($"视频处理异常: {e.Message}\n{e.StackTrace}", LogLevel.Error);
-                        Dispatcher.Invoke(async () =>
+                            ViewModel.IsPartial = true;
+                            Logger.Log($"处理部分完成: {resultReport.Summary}", LogLevel.Warning);
+                            SnackService.Show("警告",
+                                $"处理未完整结束，已识别 {resultReport.RecognizedTotal}/{resultReport.Total} 项，可输出当前结果进行人工复核",
+                                ControlAppearance.Caution,
+                                new SymbolIcon(SymbolRegular.Warning24), new TimeSpan(0, 0, 5));
+                        }
+                        else
                         {
-                            var uiMessageBox = new MessageBox
+                            ViewModel.IsFailed = true;
+                            var errorMsg = stopReason switch
                             {
-                                Title = "视频处理出错",
-                                Owner = Window.GetWindow(this),
-                                WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                                Width = 480,
-                                SizeToContent = SizeToContent.Height,
-                                ResizeMode = ResizeMode.NoResize,
-                                Content = e.Message + "\n" + e.StackTrace
+                                ProcessStopReason.Completed => "未识别到可导出的字幕事件",
+                                ProcessStopReason.ReadFailed => "视频读帧失败",
+                                ProcessStopReason.ExceptionThreshold => "异常过多，自动中止",
+                                ProcessStopReason.CaptureError => "视频捕获设备出错",
+                                ProcessStopReason.UnexpectedError => "视频处理发生未预期错误",
+                                _ => "未知错误"
                             };
+                            Logger.Log($"处理异常结束: {stopReason}", LogLevel.Warning);
+                            SnackService.Show("错误", errorMsg, ControlAppearance.Danger,
+                                new SymbolIcon(SymbolRegular.DocumentDismiss24), new TimeSpan(0, 0, 3));
+                        }
 
-                            await uiMessageBox.ShowDialogAsync(cancellationToken: CancellationToken);
-                        });
-                    },
-                    OnFps = OnFpsChanged
+                        if (ProcessView.EventTimelineEditor.ViewModel.HasPlaybackPreviewInfo)
+                            ProcessView.EventTimelineEditor.ViewModel.PlaybackStatus = "识别已结束";
+                        ProcessView.TextBlockEta.Text = "";
+                    });
                 },
-                ResourceManager.Instance,
-                _persistence,
-                GetCaptureFactoryForSettings(resumeState, _settings)
-            );
+                OnTaskStarted = () =>
+                {
+                    Dispatcher.Invoke(() =>
+                    {
+                        ViewModel.IsFinished = false;
+                        ViewModel.IsCanceled = false;
+                        ViewModel.IsFailed = false;
+                        ViewModel.IsPartial = false;
+                        ViewModel.IsCanceling = false;
+                        ViewModel.IsRunning = true;
+                        ViewModel.HasNotStarted = false;
+                        var contentLength = VideoProcessor?.ContentLength;
+                        if (contentLength != null)
+                        {
+                            ViewModel.DialogTotal = contentLength.Dialog;
+                            ViewModel.BannerTotal = contentLength.Banner;
+                            ViewModel.MarkerTotal = contentLength.Marker;
+                        }
+                        else
+                        {
+                            ViewModel.DialogTotal = 0;
+                            ViewModel.BannerTotal = 0;
+                            ViewModel.MarkerTotal = 0;
+                        }
+                    });
+                },
+                OnProgress = progression => { OnProgressChanged(progression); },
+                OnFramePreview = (frame, frameIndex) =>
+                {
+                    Dispatcher.Invoke(() =>
+                    {
+                        if (ViewModel.ShowPreview && VideoProcessor != null)
+                        {
+                            ViewModel.FramePreviewImage = frame.ToBitmapSource();
+                            ProcessView.EventTimelineEditor.UpdateRecognitionPreviewInfo(frameIndex,
+                                VideoProcessor.VideoInfo, ViewModel.IsRunning);
+                        }
+                    });
+                },
+                IsPreviewEnabled = () => Volatile.Read(ref _previewEnabled),
+                OnNewDialog = LinePanel_AddDialogLine,
+                OnNewBanner = LinePanel_AddBannerLine,
+                OnNewMarker = LinePanel_AddMarkerLine,
+                OnException = e =>
+                {
+                    Logger.Log($"视频处理异常: {e.Message}\n{e.StackTrace}", LogLevel.Error);
+                    Dispatcher.Invoke(async () =>
+                    {
+                        var uiMessageBox = new MessageBox
+                        {
+                            Title = "视频处理出错",
+                            Owner = Window.GetWindow(this),
+                            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                            Width = 480,
+                            SizeToContent = SizeToContent.Height,
+                            ResizeMode = ResizeMode.NoResize,
+                            Content = e.Message + "\n" + e.StackTrace
+                        };
+
+                        await uiMessageBox.ShowDialogAsync(cancellationToken: CancellationToken);
+                    });
+                },
+                OnFps = OnFpsChanged
+            };
+            var resources = ResourceManager.Instance;
+            var captureFactory = GetCaptureFactoryForSettings(resumeState, _settings);
+            var session = await Task.Run(() =>
+                new SubtitleRecognitionSession(config, callbacks, resources, _persistence, captureFactory));
+            if (token.IsCancellationRequested)
+            {
+                session.Dispose();
+                ViewModel.IsCanceled = true;
+                return;
+            }
 
             _recognitionSession = session;
             SetTimelineVideoDuration();

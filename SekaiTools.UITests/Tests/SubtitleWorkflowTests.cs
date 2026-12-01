@@ -8,6 +8,7 @@ using FlaUI.Core.WindowsAPI;
 using SekaiToolsBase.GameScript;
 using SekaiToolsCore;
 using SekaiToolsCore.Process;
+using SekaiToolsCore.Process.Config;
 using SekaiTools.UITests.Fixtures;
 using SekaiTools.UITests.Helpers;
 using Xunit;
@@ -39,10 +40,11 @@ public sealed class SubtitleWorkflowTests
                 ]
             }));
             var translation = Path.ChangeExtension(video, ".txt");
-            File.WriteAllText(translation, "");
+            File.WriteAllText(translation, "复核横幅\n复核角标");
             var state = new ProcessingState
             {
-                Version = "1.0",
+                Metadata = ProcessingStateMetadata.Create(new Config(video, script, translation),
+                    new VideoStateMetadata(1280, 720, 72, 24)),
                 StopReason = ProcessStopReason.Completed,
                 FrameIndex = 60,
                 ContentFinished = true,

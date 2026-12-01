@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SekaiToolsCore;
 using SekaiToolsCore.Process;
 using SekaiToolsCore.Process.Config;
 
@@ -44,38 +45,45 @@ public class ProcessingStateCompatibilityTests
     }
 
     [Fact]
-    public void ValidateAndMigrate_RejectsChangedInputFingerprint()
+    public void ValidateAndMigrate_AllowsScriptFormattingChangesButRejectsStructuralChanges()
     {
         WithInputs((config, metadata) =>
         {
             var state = CreateState(config, metadata);
-            File.AppendAllText(config.ScriptFilePath, "changed");
-            var changedMetadata = ProcessingStateMetadata.Create(config, metadata.VideoInfo);
+            File.AppendAllText(config.ScriptFilePath, "\n");
+            Assert.True(ProcessingStateCompatibility.ValidateAndMigrate(state, config,
+                ProcessingStateMetadata.Create(config, metadata.VideoInfo)).CanRestore);
 
+            File.WriteAllText(config.ScriptFilePath, """{"Snippets":[{"Action":1}],"TalkData":[{"WindowDisplayName":"B"}]}""");
+            var changedMetadata = ProcessingStateMetadata.Create(config, metadata.VideoInfo);
             var result = ProcessingStateCompatibility.ValidateAndMigrate(state, config, changedMetadata);
 
-            Assert.Equal(ProcessingStateCompatibilityStatus.Incompatible, result.Status);
+            Assert.Contains("第 1 个识别事件", result.Message);
+            Assert.False(result.CanRestore);
         });
     }
 
-    [Fact]
-    public void ValidateAndMigrate_RejectsChangedConfig()
+    [Theory]
+    [InlineData(ProcessStopReason.Completed)]
+    [InlineData(ProcessStopReason.Canceled)]
+    public void ValidateAndMigrate_IgnoresThresholdChangesAndLegacyConfigHash(ProcessStopReason stopReason)
     {
         WithInputs((config, metadata) =>
         {
-            var state = CreateState(config, metadata);
+            var state = CreateState(config, metadata with { ConfigHash = "old-combined-hash" }, stopReason);
             var changedConfig = new Config(config.VideoFilePath, config.ScriptFilePath, "",
                 matchingThreshold: new MatchingThreshold { BannerNormal = 0.6 });
             var changedMetadata = ProcessingStateMetadata.Create(changedConfig, metadata.VideoInfo);
 
             var result = ProcessingStateCompatibility.ValidateAndMigrate(state, changedConfig, changedMetadata);
 
-            Assert.Equal(ProcessingStateCompatibilityStatus.Incompatible, result.Status);
+            Assert.True(result.CanRestore);
+            Assert.DoesNotContain("ConfigHash", JsonSerializer.Serialize(changedMetadata));
         });
     }
 
     [Fact]
-    public void ValidateAndMigrate_MigratesLegacyStateWithMatchingPaths()
+    public void ValidateAndMigrate_RejectsLegacyStateWithoutVideoFingerprint()
     {
         WithInputs((config, metadata) =>
         {
@@ -89,20 +97,70 @@ public class ProcessingStateCompatibilityTests
 
             var result = ProcessingStateCompatibility.ValidateAndMigrate(state, config, metadata);
 
-            Assert.Equal(ProcessingStateCompatibilityStatus.MigratedLegacy, result.Status);
-            Assert.Equal(ProcessingStateCompatibility.CurrentVersion, state.Version);
-            Assert.Equal(metadata, state.Metadata);
+            Assert.False(result.CanRestore);
+            Assert.Contains("没有视频哈希", result.Message);
         });
     }
 
-    private static ProcessingState CreateState(Config config, ProcessingStateMetadata metadata)
+    [Fact]
+    public void ValidateAndMigrate_ChecksEntireVideoAndIgnoresTimestampAndExportSettings()
+    {
+        WithInputs((config, _) =>
+        {
+            var bytes = new byte[200_000];
+            File.WriteAllBytes(config.VideoFilePath, bytes);
+            var metadata = ProcessingStateMetadata.Create(config, new VideoStateMetadata(1920, 1080, 1000, 30));
+            var state = CreateState(config, metadata);
+            File.SetLastWriteTimeUtc(config.VideoFilePath, DateTime.UtcNow.AddDays(-1));
+            var current = ProcessingStateMetadata.Create(config, metadata.VideoInfo) with { ConfigHash = "changed" };
+            Assert.True(ProcessingStateCompatibility.ValidateAndMigrate(state, config, current).CanRestore);
+
+            bytes[100_000] = 1;
+            File.WriteAllBytes(config.VideoFilePath, bytes);
+            current = ProcessingStateMetadata.Create(config, metadata.VideoInfo);
+            Assert.Equal(metadata.Video.SampleHash, current.Video.SampleHash);
+            var result = ProcessingStateCompatibility.ValidateAndMigrate(state, config, current);
+            Assert.False(result.CanRestore);
+            Assert.Contains("视频文件内容", result.Message);
+        });
+    }
+
+    [Fact]
+    public void ValidateAndMigrate_UsesUpdatedTranslationWhenItStillMatchesScript()
+    {
+        WithInputs((config, metadata) =>
+        {
+            var translationPath = Path.GetTempFileName();
+            try
+            {
+                var currentConfig = new Config(config.VideoFilePath, config.ScriptFilePath, translationPath);
+                File.WriteAllText(translationPath, "A：新的翻译");
+                var current = ProcessingStateMetadata.Create(currentConfig, metadata.VideoInfo);
+                Assert.True(ProcessingStateCompatibility.ValidateAndMigrate(CreateState(config, metadata),
+                    currentConfig, current).CanRestore);
+
+                File.WriteAllText(translationPath, "A：第一条\nA：多余的一条");
+                var error = Assert.Throws<InvalidDataException>(() =>
+                    ProcessingStateMetadata.Create(currentConfig, metadata.VideoInfo));
+                Assert.Contains("对话数量不匹配", error.Message);
+            }
+            finally
+            {
+                File.Delete(translationPath);
+            }
+        });
+    }
+
+    private static ProcessingState CreateState(Config config, ProcessingStateMetadata metadata,
+        ProcessStopReason stopReason = ProcessStopReason.Canceled)
     {
         return new ProcessingState
         {
             VideoFilePath = config.VideoFilePath,
             ScriptFilePath = config.ScriptFilePath,
             TranslateFilePath = "",
-            Metadata = metadata
+            Metadata = metadata,
+            StopReason = stopReason
         };
     }
 
@@ -113,7 +171,7 @@ public class ProcessingStateCompatibilityTests
         try
         {
             File.WriteAllText(videoPath, "video");
-            File.WriteAllText(scriptPath, "script");
+            File.WriteAllText(scriptPath, """{"Snippets":[{"Action":1}],"TalkData":[{"WindowDisplayName":"A"}]}""");
             var config = new Config(videoPath, scriptPath, "");
             var metadata = ProcessingStateMetadata.Create(config,
                 new VideoStateMetadata(1920, 1080, 1000, 30));

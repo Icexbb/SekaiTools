@@ -133,7 +133,7 @@ public class VideoProcessor : IDisposable
             BannerMatcher = Creator.BannerMatcher();
             MarkerMatcher = Creator.MarkerMatcher();
             _stateMetadata = ProcessingStateMetadata.Create(config,
-                    VideoStateMetadata.From(Creator.VideoInfo)) with
+                    VideoStateMetadata.From(Creator.VideoInfo), Creator.Story) with
             {
                 CaptureIdentity = _captureSession?.Identity
             };
@@ -302,8 +302,6 @@ public class VideoProcessor : IDisposable
         var compatibility = ProcessingStateCompatibility.ValidateAndMigrate(state, _config, _stateMetadata);
         if (!compatibility.CanRestore)
             throw new InvalidDataException($"无法恢复处理进度: {compatibility.Message}");
-        if (compatibility.Status == ProcessingStateCompatibilityStatus.MigratedLegacy)
-            Logger.Log(compatibility.Message, ExtLogLevel.Warning);
 
         Creator?.CachePool.RestoreScaleState(state.TemplateScales);
         StopReason = state.StopReason;
@@ -311,7 +309,7 @@ public class VideoProcessor : IDisposable
         if (state.Timecodes.Count > 0)
             Creator?.FrameRate.RestoreTimecodes(state.Timecodes);
 
-        if (Capture != null && Capture.Ptr != IntPtr.Zero &&
+        if (state.StopReason != ProcessStopReason.Completed && Capture != null && Capture.Ptr != IntPtr.Zero &&
             !Capture.Set(CapProp.PosFrames, state.FrameIndex))
             throw new InvalidDataException($"视频无法定位到进度帧 {state.FrameIndex}");
 

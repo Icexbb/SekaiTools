@@ -187,7 +187,8 @@ for (var run = warmup ? 0 : 1; run <= runs; run++)
             : grayCapture == null
             ? $"{metadata.ConfigHash}|BenchmarkOnlyDecoder|{decodeBackend}:{decodeAcceleration}:{decoderThreads}"
             : $"{metadata.ConfigHash}|BenchmarkOnlyGrayCapture|{decodeBackend}:{decodeAcceleration}:{decoderThreads}:{grayCapture.NativeHash}:{grayCapture.PluginHash}";
-        state.Metadata = metadata with { ConfigHash = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(experimentIdentity))) };
+        var experimentHash = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(experimentIdentity)));
+        state.Metadata = metadata with { ConfigHash = experimentHash, CaptureIdentity = experimentHash };
         if (ProcessingStateCompatibility.ValidateAndMigrate(state, config, metadata).CanRestore)
             throw new InvalidOperationException("Decoder experiment checkpoint must be rejected by product configuration");
     }

@@ -14,6 +14,7 @@ public class Story
     }
 
     public readonly BaseStoryEvent[] Events;
+    public string ScenarioId { get; } = "";
 
     public Story()
     {
@@ -22,6 +23,7 @@ public class Story
 
     public Story(GameScript.GameScript gameScript, TranslationData translationData)
     {
+        ScenarioId = gameScript.ScenarioId;
         List<BaseStoryEvent> events = [];
         if (!gameScript.Empty())
         {
@@ -31,51 +33,52 @@ public class Story
                 switch (snippet.Action)
                 {
                     case 1:
-                    {
-                        if (dialogCount < gameScript.TalkData.Length)
                         {
-                            var talkData = gameScript.TalkData[dialogCount];
-                            var storyDialogEvent = new DialogStoryEvent(
-                                dialogCount,
-                                talkData.Body, talkData.GetCharacterId(),
-                                talkData.WindowDisplayName,
-                                talkData.WhenFinishCloseWindow == 1,
-                                talkData.Shake,
-                                events.Count
-                            );
-                            events.Add(storyDialogEvent);
-                        }
+                            if (dialogCount < gameScript.TalkData.Length)
+                            {
+                                var talkData = gameScript.TalkData[dialogCount];
+                                var storyDialogEvent = new DialogStoryEvent(
+                                    dialogCount,
+                                    talkData.Body, talkData.GetCharacterId(),
+                                    talkData.WindowDisplayName,
+                                    talkData.WhenFinishCloseWindow == 1,
+                                    talkData.Shake,
+                                    events.Count
+                                );
+                                events.Add(storyDialogEvent);
+                            }
 
-                        dialogCount += 1;
-                        break;
-                    }
-                    case 6:
-                    {
-                        if (effectCount >= gameScript.SpecialEffectData.Length)
+                            dialogCount += 1;
                             break;
-
-                        var seData = gameScript.SpecialEffectData[effectCount];
-                        switch (seData.EffectType)
-                        {
-                            case 8:
-                                events.Add(new BannerStoryEvent(seData.StringVal, bannerCount, events.Count));
-                                bannerCount++;
-                                break;
-                            case 18:
-                                events.Add(new MarkerStoryEvent(seData.StringVal, markerCount, events.Count));
-                                markerCount++;
-                                break;
                         }
+                    case 6:
+                        {
+                            if (effectCount >= gameScript.SpecialEffectData.Length)
+                                break;
 
-                        effectCount += 1;
-                        break;
-                    }
+                            var seData = gameScript.SpecialEffectData[effectCount];
+                            switch (seData.EffectType)
+                            {
+                                case 8:
+                                    events.Add(new BannerStoryEvent(seData.StringVal, bannerCount, events.Count));
+                                    bannerCount++;
+                                    break;
+                                case 18:
+                                    events.Add(new MarkerStoryEvent(seData.StringVal, markerCount, events.Count));
+                                    markerCount++;
+                                    break;
+                            }
+
+                            effectCount += 1;
+                            break;
+                        }
                 }
         }
 
         Events = events.ToArray();
         if (translationData.IsEmpty() && !translationData.IsV2) return;
-        if (!translationData.IsApplicable(gameScript)) throw new Exception("Translation data is not applicable");
+        if (!translationData.IsApplicable(gameScript))
+            throw new InvalidDataException($"翻译不适用于当前剧本：{translationData.GetMismatchReason(gameScript)}");
         var translations = translationData.ForScript(gameScript);
         var translationCount = translations.Count;
         for (var i = 0; i < Events.Length; i++)
@@ -101,11 +104,30 @@ public class Story
 
     public static Story FromFile(string gameStoryDataPath, string translationDataPath = "")
     {
-        if (!File.Exists(gameStoryDataPath)) throw new Exception("File not found");
-        var jsonData = new GameScript.GameScript(gameStoryDataPath);
-        var textData = File.Exists(translationDataPath)
-            ? new TranslationData(translationDataPath)
-            : new TranslationData(null);
+        GameScript.GameScript jsonData;
+        try
+        {
+            jsonData = new GameScript.GameScript(gameStoryDataPath);
+            if (jsonData.Snippets.Count(item => item.Action == 1) != jsonData.TalkData.Length ||
+                jsonData.Snippets.Count(item => item.Action == 6) != jsonData.SpecialEffectData.Length)
+                throw new InvalidDataException("事件顺序与对话或特效数量不一致");
+        }
+        catch (Exception exception)
+        {
+            throw new InvalidDataException($"无法读取剧本：{exception.Message}", exception);
+        }
+
+        TranslationData textData;
+        try
+        {
+            textData = new TranslationData(string.IsNullOrEmpty(translationDataPath) ? null : translationDataPath);
+            if (!string.IsNullOrEmpty(translationDataPath) && textData.IsEmpty())
+                throw new InvalidDataException("翻译文件没有任何条目");
+        }
+        catch (Exception exception)
+        {
+            throw new InvalidDataException($"无法读取翻译：{exception.Message}", exception);
+        }
         return new Story(jsonData, textData);
     }
 
