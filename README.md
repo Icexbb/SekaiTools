@@ -156,7 +156,7 @@ dotnet publish SekaiToolsGUI/SekaiToolsGUI.csproj -c Release -o Build/
 
 发布命令会构建独立 Updater 并整理依赖目录，输出主程序位于 `Build/SekaiToolsGUI.exe`。
 
-完整功能规则、配置说明及开发资料见[文档索引](docs/README.md)。项目结构见[架构说明](ARCHITECTURE.md)，贡献和版本发布遵循[Git 提交与版本发布规范](docs/git-and-version-conventions.md)。项目内可使用 [`sekai-release`](.agents/skills/sekai-release/SKILL.md) skill 执行版本发布流程。
+完整功能规则、配置说明及开发资料见[文档索引](docs/README.md)。项目结构见[架构说明](ARCHITECTURE.md)，贡献和版本发布遵循[SekaiTools Git 提交与版本发布规范](docs/sekaitools-release-conventions.md)。项目内可使用 [`sekai-release`](.agents/skills/sekai-release/SKILL.md) skill 执行版本发布流程。
 
 ## 许可与声明
 

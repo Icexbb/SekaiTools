@@ -9,13 +9,7 @@ description: 整理并执行 SekaiTools 的版本发布流程，包括版本递�
 
 ## 项目依据
 
-从本文件所在目录向上三级定位仓库根目录，所有命令在该根目录运行。先阅读 [CLAUDE.md](../../../CLAUDE.md) 和 [Git 提交与版本发布规范](../../../docs/git-and-version-conventions.md)，后者是版本和发布说明的维护来源。若规则已更新，以当前仓库规范为准。
-
-- 版本维护入口：[SekaiToolsGUI/AssemblyInfo.cs](../../../SekaiToolsGUI/AssemblyInfo.cs) 中的 `AssemblyVersion` 和 `AssemblyFileVersion`，必须相同。
-- 版本格式：`MAJOR.MINOR.PATCH.MMdd`，日期使用 Asia/Hong_Kong 的发布日；不要固定为本 skill 创建日期。
-- 同步检查 [build.bat](../../../build.bat) 的 `VERSION`，以及实际参与打包、上传的其他版本字段。Updater 的独立程序集版本不自动跟随主程序递增。
-- 发布说明：`release-notes/<完整版本号>.md`。
-- 标签：完整版本号，不加 `v`，指向包含版本号和发布说明的发布提交。
+从本文件所在目录向上三级定位仓库根目录，所有命令在该根目录运行。先阅读 [CLAUDE.md](../../../CLAUDE.md) 和 [SekaiTools Git 提交与版本发布规范](../../../docs/sekaitools-release-conventions.md)。按项目规范及其链接的通用规范执行。
 
 ## 确定基线与版本
 
@@ -26,35 +20,14 @@ description: 整理并执行 SekaiTools 的版本发布流程，包括版本递�
 
 ## 准备发布内容
 
-同步版本字段，新建对应发布说明。使用“主要更新”结构，按实际内容选择“新增、优化、修复、工程、测试”，省略空分类。根据最终差异描述用户可感知的结果，排除回退、被替代和未交付内容；破坏性变更说明影响及迁移方法。模板和详细规则见规范文档，不机械复制提交记录。
-
-## 验证发布产物
-
-执行 Release 构建、完整测试及 GUI 发布：
-
-```powershell
-dotnet build SekaiTools.sln -c Release
-dotnet test SekaiTools.sln -c Release
-dotnet publish SekaiToolsGUI/SekaiToolsGUI.csproj -c Release -o Build/
-```
-
-直接发布命令优于盲目运行 `build.bat`，该脚本含清理 Build 目录的操作。选择其他输出目录时保持路径位于当前工作区。
-
-检查当前 GUI 项目发布目标及产物：`BuildUpdater` 应生成并复制 `Updater.exe` 和 `7zr.exe`，`OrganizeOutput` 应整理 `libs/`；核对主程序、运行所需文件、`network-endpoints.json` 及产物中的主程序版本。不要仅凭命令启动或目录存在断言发布成功。需要启动程序验证时避免覆盖用户数据或执行真实更新。
-
-任何构建、测试或发布失败均先处理失败，未通过前停止创建发布标签。验证后修改代码或构建输入，重新执行受影响验证。测试宿主连接超时属于运行环境问题，应明确区别于测试断言失败；不得将未执行的测试报告为通过。
+按项目规范同步版本、编写发布说明，并执行对应的 Release 构建、测试、GUI 发布和产物检查。用最终差异核对发布说明。验证失败时先处理失败，验证后改动构建输入时重跑受影响的检查。
 
 ## 提交与标签
 
-1. 复核版本字段、发布说明文件名及最终差异，只暂存本次发布文件。按 CLAUDE.md 自动提交，无需重复询问已授权的本地提交：
-
-   ```text
-   chore(release): 提升版本至 <完整版本号>
-   ```
-
+1. 复核版本字段、发布说明文件名及最终差异，只暂存本次发布文件并按项目规范创建发布提交。
 2. 用 `git show <发布提交> --stat` 及 `git diff <基线标签> <发布提交>` 确认提交包含版本和说明，且对应已验证的产物。
 3. 完整发布范围内创建同名新标签并核对指向；准备版本或仅写发布说明时不自行扩大到标签和远程发布。已存在标签先检查，不能强制覆盖；改写已推送标签必须有用户明确确认。
-4. 远程推送、创建 Release、上传安装包应使用仓库当前发布机制和用户授权的目标。没有明确远程目标时完成本地工作并说明剩余项，不凭历史命令猜测服务、资产格式或上传地址。
+4. 按项目规范及用户授权的目标执行远程发布，核对工作流、Release 和发布资产。目标尚未明确时，报告本地结果及待执行事项。
 
 ## 交付报告
 

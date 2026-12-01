@@ -41,13 +41,11 @@ pwsh -NoProfile -File Tools/RunUITests.ps1
 
 全仓库格式整理应独立提交，并完成解决方案构建及测试；日常格式化随对应功能提交，避免夹带无关文件改动。
 
-## Git 提交规范
+## Git 提交与版本发布
 
-在进行Git 提交和版本发布时必须按照 [Git 提交与版本发布规范（跨项目模板）](docs/git-and-version-conventions.md) 执行。
+提交与发布遵循 [SekaiTools Git 提交与版本发布规范](docs/sekaitools-release-conventions.md)，该文档链接通用提交格式和发布流程。
 
 准备或发布版本时使用项目 skill [`sekai-release`](.agents/skills/sekai-release/SKILL.md)，也可通过 `$sekai-release` 显式调用；该 skill 汇总本项目的版本同步、发布说明、验证、提交与标签流程。
-
-当完成一个相对独立的修复或功能，并通过相应验证后，自动进行 Git 提交，无需再次询问用户。提交应仅包含该修复或功能相关的改动，并遵守上述提交信息规范。
 
 ## 架构概览
 

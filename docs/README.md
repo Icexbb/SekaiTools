@@ -26,7 +26,8 @@
 | [识别性能与诊断](recognition-performance.md) | 帧池、内存、实验取舍、复测工具及文件选择延迟排查 |
 | [队列检查点存储](checkpoint-storage.md) | 按规模选择全量/分块、原子主文件、版本兼容及恢复清理 |
 | [macOS 首版移植](macos-port.md) | 已确认范围、Host 协议、原生依赖门槛及未完成验收 |
-| [Git 提交与版本发布规范](git-and-version-conventions.md) | 提交格式、版本同步、发布说明和发布检查 |
+| [SekaiTools Git 提交与版本发布规范](sekaitools-release-conventions.md) | 本项目的提交约定、版本字段、打包检查和远程发布 |
+| [Git 提交与版本发布通用规范](git-and-version-conventions.md) | 可复用的提交格式、版本递增、发布说明和发布流程 |
 
 ## 维护方式
 
