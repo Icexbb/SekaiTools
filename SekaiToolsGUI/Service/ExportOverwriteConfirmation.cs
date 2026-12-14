@@ -1,5 +1,6 @@
 using System.Windows;
 using SekaiToolsGUI.ViewModel.Subtitle;
+using SekaiToolsWorkbench.ViewModel.Subtitle;
 using Wpf.Ui;
 using Wpf.Ui.Controls;
 using TextBlock = System.Windows.Controls.TextBlock;

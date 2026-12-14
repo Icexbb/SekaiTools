@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
 
-namespace SekaiToolsGUI.Service;
+namespace SekaiToolsWorkbench.Service;
 
 /// <summary>A single-consumer queue. Access it on the owning UI context.</summary>
 public sealed class SequentialTaskQueue<T>(Func<T, Task> execute) where T : class

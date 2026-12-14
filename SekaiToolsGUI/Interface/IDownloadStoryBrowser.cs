@@ -1,4 +1,4 @@
-using SekaiDataFetch;
+using SekaiToolsFetch;
 
 namespace SekaiToolsGUI.Interface;
 

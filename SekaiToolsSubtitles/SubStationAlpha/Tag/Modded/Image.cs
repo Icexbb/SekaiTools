@@ -1,4 +1,4 @@
-namespace SekaiToolsBase.SubStationAlpha.Tag.Modded;
+namespace SekaiToolsSubtitles.SubStationAlpha.Tag.Modded;
 
 public abstract class ImageBase(string path, int x = 0, int y = 0) : Tag, INestableTag
 {

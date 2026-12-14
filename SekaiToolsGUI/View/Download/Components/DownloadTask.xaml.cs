@@ -2,7 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
-using SekaiDataFetch;
+using SekaiToolsFetch;
 using SekaiToolsGUI.View.Translate;
 using Wpf.Ui.Controls;
 using Wpf.Ui.Extensions;

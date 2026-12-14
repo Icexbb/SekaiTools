@@ -7,9 +7,9 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "SekaiToolsCore", "SekaiTool
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SekaiToolsGUI", "SekaiToolsGUI\SekaiToolsGUI.csproj", "{E086BDD1-2C5C-493D-A347-940182B32089}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SekaiDataFetch", "SekaiDataFetch\SekaiDataFetch.csproj", "{5A42E94E-5199-4A8E-9A87-F6FD7EF3C7B3}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SekaiToolsFetch", "SekaiToolsFetch\SekaiToolsFetch.csproj", "{5A42E94E-5199-4A8E-9A87-F6FD7EF3C7B3}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Updater", "Updater\Updater.csproj", "{0AFDC7F5-995B-488B-B0B3-D541C71B6E6A}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SekaiToolsUpdater", "SekaiToolsUpdater\SekaiToolsUpdater.csproj", "{0AFDC7F5-995B-488B-B0B3-D541C71B6E6A}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SekaiToolsBase", "SekaiToolsBase\SekaiToolsBase.csproj", "{2E4D04C1-2291-4391-B9E2-C942ED74A52A}"
 EndProject

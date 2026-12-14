@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace SekaiToolsBase.SubStationAlpha;
+namespace SekaiToolsSubtitles.SubStationAlpha;
 
 public class AlphaColor(int a, int r, int g, int b)
 {

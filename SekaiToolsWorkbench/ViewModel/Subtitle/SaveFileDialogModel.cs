@@ -2,7 +2,7 @@ using System.IO;
 using System.Text.RegularExpressions;
 using SekaiToolsCore.Process.Config;
 
-namespace SekaiToolsGUI.ViewModel.Subtitle;
+namespace SekaiToolsWorkbench.ViewModel.Subtitle;
 
 public class SaveFileDialogModel : ViewModelBase
 {

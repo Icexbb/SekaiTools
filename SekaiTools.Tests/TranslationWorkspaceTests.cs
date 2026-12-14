@@ -1,5 +1,5 @@
 using SekaiToolsBase.GameScript;
-using SekaiToolsGUI.ViewModel.Translate;
+using SekaiToolsWorkbench.ViewModel.Translate;
 
 namespace SekaiTools.Tests;
 

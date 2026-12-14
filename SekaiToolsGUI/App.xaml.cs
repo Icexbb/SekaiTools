@@ -10,8 +10,9 @@ using SekaiToolsBase;
 using SekaiToolsGUI.Service;
 using SekaiToolsGUI.View.General;
 using SekaiToolsGUI.ViewModel.Download;
+using SekaiToolsWorkbench.ViewModel.Download;
 using SekaiToolsGUI.ViewModel.Setting;
-using Updater;
+using SekaiToolsUpdater;
 
 namespace SekaiToolsGUI;
 
@@ -78,7 +79,7 @@ public partial class App : Application
             File.WriteAllText(Path.Combine(testRoot, "resolved-paths.json"), System.Text.Json.JsonSerializer.Serialize(new
             {
                 ResourceData = ResourceManager.DataBaseDir,
-                DownloadData = SekaiDataFetch.List.BaseListStory.DataBaseDir,
+                DownloadData = SekaiToolsFetch.List.BaseListStory.DataBaseDir,
                 paths.VoiceCache,
                 Temporary = Path.GetTempPath(),
                 Install = AppContext.BaseDirectory

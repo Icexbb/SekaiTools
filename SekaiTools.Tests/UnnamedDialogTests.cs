@@ -1205,7 +1205,7 @@ public class UnnamedDialogTests
             var result = new SubtitleDocumentContent().Generate(video, fonts, info, staffCredit);
             return result with
             {
-                Events = [.. result.Events, SekaiToolsBase.SubStationAlpha.Event.Comment("custom document",
+                Events = [.. result.Events, SekaiToolsSubtitles.SubStationAlpha.Event.Comment("custom document",
                     "0:00:00.00", "0:00:00.00", "Screen")]
             };
         }
@@ -1218,8 +1218,8 @@ public class UnnamedDialogTests
         {
             var banner = Assert.Single(track);
             return new SubtitleTrackOutput(
-                declareStyle ? [new SekaiToolsBase.SubStationAlpha.Style("CustomBanner", "Arial", 20)] : [],
-                [SekaiToolsBase.SubStationAlpha.Event.Dialog("custom banner", banner.StartTime(),
+                declareStyle ? [new SekaiToolsSubtitles.SubStationAlpha.Style("CustomBanner", "Arial", 20)] : [],
+                [SekaiToolsSubtitles.SubStationAlpha.Event.Dialog("custom banner", banner.StartTime(),
                     banner.EndTime(), "CustomBanner")]);
         }
     }

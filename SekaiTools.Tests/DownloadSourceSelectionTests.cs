@@ -1,5 +1,5 @@
-using SekaiDataFetch.Source;
-using SekaiToolsGUI.ViewModel.Download;
+using SekaiToolsFetch.Source;
+using SekaiToolsWorkbench.ViewModel.Download;
 
 namespace SekaiTools.Tests;
 

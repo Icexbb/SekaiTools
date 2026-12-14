@@ -5,11 +5,12 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Extensions.Logging;
-using SekaiDataFetch;
+using SekaiToolsFetch;
 using SekaiToolsBase;
 using SekaiToolsGUI.ViewModel.Download;
+using SekaiToolsWorkbench.ViewModel.Download;
 using SekaiToolsGUI.ViewModel.Setting;
-using SekaiToolsGUI.ViewModel.Translate;
+using SekaiToolsWorkbench.ViewModel.Translate;
 using Wpf.Ui.Controls;
 
 namespace SekaiToolsGUI.View.Translate;
@@ -113,7 +114,7 @@ public partial class TranslatePage
             fetcher.SetProxy(proxy);
             var urls = download.OrderedSources.Select(source => ScenarioVoice.Locate(source.StorageBaseUrl,
                 line.VoiceScenarioId, originalVoice.VoiceId)).Distinct();
-            var path = await SekaiDataFetch.Source.DownloadSources.TryAsync(urls, (uri, token) =>
+            var path = await SekaiToolsFetch.Source.DownloadSources.TryAsync(urls, (uri, token) =>
             {
                 VoiceLogger.LogInformation("语音资源地址：第 {Sequence} 条，剧本 {ScenarioId}，语音 {VoiceId}，URL {AudioUrl}",
                     line.SequenceNumber, line.VoiceScenarioId, originalVoice.VoiceId, uri.AbsoluteUri);

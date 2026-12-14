@@ -1,6 +1,6 @@
 using System.Drawing;
 
-namespace SekaiToolsBase.SubStationAlpha.Tag.Modded;
+namespace SekaiToolsSubtitles.SubStationAlpha.Tag.Modded;
 
 public class Distortion(
     int rightTopX,

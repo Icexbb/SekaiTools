@@ -1,5 +1,5 @@
 using System.Net;
-using SekaiDataFetch;
+using SekaiToolsFetch;
 using SekaiToolsBase;
 
 namespace SekaiTools.Tests;

@@ -9,6 +9,7 @@ using SekaiToolsBase;
 using SekaiToolsCore.Process;
 using SekaiToolsGUI.Interface;
 using SekaiToolsGUI.Service;
+using SekaiToolsWorkbench.Service;
 using SekaiToolsGUI.View.General;
 using SekaiToolsGUI.View.Subtitle.Components;
 using SekaiToolsGUI.ViewModel.Subtitle;

@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net;
-using SekaiDataFetch;
+using SekaiToolsFetch;
 
 namespace SekaiTools.Tests;
 

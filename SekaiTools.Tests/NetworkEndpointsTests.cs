@@ -55,9 +55,9 @@ public class NetworkEndpointsTests
             "SekaiToolsInfrastructure",
             "SekaiToolsMedia",
             "SekaiToolsSubtitles",
-            "SekaiDataFetch",
+            "SekaiToolsFetch",
             "SekaiToolsGUI",
-            "Updater"
+            "SekaiToolsUpdater"
         };
 
         var offenders = productProjects

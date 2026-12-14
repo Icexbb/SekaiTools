@@ -6,7 +6,7 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\SekaiDataFetch\SekaiDataFetch.csproj"/>
+        <ProjectReference Include="..\SekaiToolsFetch\SekaiToolsFetch.csproj"/>
         <ProjectReference Include="..\SekaiToolsBase\SekaiToolsBase.csproj"/>
         <ProjectReference Include="..\SekaiToolsConfiguration\SekaiToolsConfiguration.csproj"/>
         <ProjectReference Include="..\SekaiToolsCore\SekaiToolsCore.csproj"/>

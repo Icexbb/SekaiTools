@@ -1,4 +1,4 @@
-namespace SekaiToolsBase.SubStationAlpha.Tag.Modded;
+namespace SekaiToolsSubtitles.SubStationAlpha.Tag.Modded;
 
 public class OrthogonalProjection(bool value) : Tag
 {

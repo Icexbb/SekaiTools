@@ -7,7 +7,7 @@ using SekaiToolsBase.Story.Translation;
 using SekaiToolsBase.Utils;
 using SekaiToolsConfiguration;
 
-namespace SekaiToolsGUI.ViewModel.Translate;
+namespace SekaiToolsWorkbench.ViewModel.Translate;
 
 public partial class LineDialogModel : LineModel
 {

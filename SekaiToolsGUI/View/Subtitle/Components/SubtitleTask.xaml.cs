@@ -10,7 +10,7 @@ using System.Windows.Media;
 using Emgu.CV;
 using Microsoft.Extensions.Logging;
 using SekaiToolsBase;
-using SekaiToolsBase.SubStationAlpha;
+using SekaiToolsSubtitles.SubStationAlpha;
 using SekaiToolsCore;
 using SekaiToolsCore.Abstractions;
 using SekaiToolsCore.Process;
@@ -23,6 +23,7 @@ using SekaiToolsGUI.Service;
 using SekaiToolsGUI.View.General;
 using SekaiToolsGUI.ViewModel.Setting;
 using SekaiToolsGUI.ViewModel.Subtitle;
+using SekaiToolsWorkbench.ViewModel.Subtitle;
 using SekaiToolsInfrastructure.Video;
 using Wpf.Ui;
 using Wpf.Ui.Controls;
@@ -616,7 +617,7 @@ public partial class SubtitleTask
         }
     }
 
-    private SekaiToolsBase.SubStationAlpha.Subtitle GenerateSubtitle(ExportStyleConfig exportStyleConfig,
+    private SekaiToolsSubtitles.SubStationAlpha.Subtitle GenerateSubtitle(ExportStyleConfig exportStyleConfig,
         SubtitleStaffCredit staffCredit)
     {
         if (ViewModel.IsTimingOnly && _timingResult != null)

@@ -1,4 +1,4 @@
-using SekaiToolsBase.SubStationAlpha;
+using SekaiToolsSubtitles.SubStationAlpha;
 using SekaiToolsCore.Abstractions;
 using SekaiToolsCore.Process.Config;
 using SekaiToolsCore.Process.FrameSet;

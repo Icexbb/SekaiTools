@@ -1,7 +1,8 @@
 using System.IO;
 using System.Windows;
 using SekaiToolsGUI.ViewModel.Subtitle;
-using SekaiToolsGUI.ViewModel.Translate;
+using SekaiToolsWorkbench.ViewModel.Subtitle;
+using SekaiToolsWorkbench.ViewModel.Translate;
 using Wpf.Ui.Controls;
 using Button = System.Windows.Controls.Button;
 

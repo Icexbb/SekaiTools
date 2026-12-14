@@ -58,11 +58,11 @@ pwsh -NoProfile -File Tools/RunUITests.ps1
 | **SekaiToolsSubtitles** | net10.0 | 独立 ASS 文档、样式、标签与绘图模型 |
 | **SekaiToolsCore** | net10.0 | 视频处理引擎与基础设施抽象：模板匹配 → FrameSet → 字幕生成 |
 | **SekaiToolsMedia** | net10.0 | VSPipe/FFmpeg 压制管线、编码参数与进度模型 |
-| **SekaiDataFetch** | net10.0 | 从远程 API 下载并缓存游戏剧本数据 |
+| **SekaiToolsFetch** | net10.0 | 从远程 API 下载并缓存游戏剧本数据 |
 | **SekaiToolsInfrastructure** | net10.0 | 模板资源下载校验、进度与历史文件存储 |
 | **SekaiToolsGUI** | net10.0-windows (WPF) | WPF 组合根、导航、ViewModel 与 Windows 集成 |
 | **SekaiToolsWorkbench** | net10.0 | 无 WPF 依赖的工作台模型与顺序任务队列 |
-| **Updater** | net10.0-windows (WPF) | 独立更新程序，由 GUI 发布目标构建和复制 |
+| **SekaiToolsUpdater** | net10.0-windows (WPF) | 独立更新程序，由 GUI 发布目标构建并复制为 `Updater.exe` |
 | **SekaiTools.Tests** | net10.0 | 非 UI 项目的单元与兼容性测试 |
 | **SekaiTools.UITests** | net10.0-windows (x64) | 进程外 FlaUI/UIA3 测试、隔离桌面运行与失败诊断 |
 
@@ -90,7 +90,7 @@ UI 自动化运行、隔离和当前覆盖边界见 [Windows UI 自动化测试]
 
 4. FrameSet + VideoInfo + Config
    → SubtitleMaker
-   → ASS 字幕文件 (SekaiToolsBase.SubStationAlpha.Subtitle)
+   → ASS 字幕文件 (SekaiToolsSubtitles.SubStationAlpha.Subtitle)
      包含打字机效果、抖动补偿、横幅转场、遮罩效果
 ```
 

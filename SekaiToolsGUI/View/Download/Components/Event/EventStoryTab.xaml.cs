@@ -2,12 +2,13 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Media;
-using SekaiDataFetch;
-using SekaiDataFetch.Item;
-using SekaiDataFetch.List;
-using SekaiDataFetch.Source;
+using SekaiToolsFetch;
+using SekaiToolsFetch.Item;
+using SekaiToolsFetch.List;
+using SekaiToolsFetch.Source;
 using SekaiToolsGUI.Interface;
 using SekaiToolsGUI.ViewModel.Download;
+using SekaiToolsWorkbench.ViewModel.Download;
 using SekaiToolsGUI.ViewModel.Setting;
 
 namespace SekaiToolsGUI.View.Download.Components.Event;

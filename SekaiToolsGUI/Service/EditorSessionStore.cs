@@ -3,7 +3,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using SekaiToolsBase;
 using SekaiToolsBase.GameScript;
-using SekaiToolsGUI.ViewModel.Translate;
+using SekaiToolsWorkbench.ViewModel.Translate;
 
 namespace SekaiToolsGUI.Service;
 

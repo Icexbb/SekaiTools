@@ -7,7 +7,7 @@ using SekaiToolsGUI.Service;
 using SekaiToolsGUI.View.Download.Components;
 using SekaiToolsGUI.View.Translate.Components;
 using SekaiToolsGUI.ViewModel.Setting;
-using SekaiToolsGUI.ViewModel.Translate;
+using SekaiToolsWorkbench.ViewModel.Translate;
 using Wpf.Ui.Controls;
 
 namespace SekaiToolsGUI.View.Development;
@@ -49,12 +49,12 @@ public partial class WorkbenchShowcase : FluentWindow
     private void UpdateTaskState()
     {
         if (_previewTask is null) return;
-        var states = new[] { SekaiDataFetch.DownloadStatus.Waiting, SekaiDataFetch.DownloadStatus.Downloading,
-            SekaiDataFetch.DownloadStatus.Succeeded, SekaiDataFetch.DownloadStatus.Failed,
-            SekaiDataFetch.DownloadStatus.Stopped, SekaiDataFetch.DownloadStatus.Skipped };
+        var states = new[] { SekaiToolsFetch.DownloadStatus.Waiting, SekaiToolsFetch.DownloadStatus.Downloading,
+            SekaiToolsFetch.DownloadStatus.Succeeded, SekaiToolsFetch.DownloadStatus.Failed,
+            SekaiToolsFetch.DownloadStatus.Stopped, SekaiToolsFetch.DownloadStatus.Skipped };
         if (TaskStateChoice.SelectedIndex < 0 || TaskStateChoice.SelectedIndex >= states.Length) return;
         var state = states[TaskStateChoice.SelectedIndex];
-        _previewTask.ChangeStatus(state, state == SekaiDataFetch.DownloadStatus.Failed ? "示例错误：连接失败，请稍后重试。" : null);
+        _previewTask.ChangeStatus(state, state == SekaiToolsFetch.DownloadStatus.Failed ? "示例错误：连接失败，请稍后重试。" : null);
     }
 
     private void LongTitle_OnChanged(object sender, RoutedEventArgs e)

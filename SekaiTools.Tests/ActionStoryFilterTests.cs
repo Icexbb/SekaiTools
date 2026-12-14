@@ -1,4 +1,5 @@
-using SekaiDataFetch.Item;
+using SekaiToolsWorkbench.ViewModel.Download;
+using SekaiToolsFetch.Item;
 using SekaiToolsBase.DataList;
 
 namespace SekaiTools.Tests;

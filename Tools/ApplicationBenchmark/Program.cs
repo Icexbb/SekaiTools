@@ -16,7 +16,7 @@ using SekaiToolsCore.Process;
 using SekaiToolsCore.Process.Config;
 using SekaiToolsInfrastructure.Persistence;
 using SekaiToolsInfrastructure.Resources;
-using SekaiToolsGUI.Service;
+using SekaiToolsWorkbench.Service;
 
 internal static class Program
 {

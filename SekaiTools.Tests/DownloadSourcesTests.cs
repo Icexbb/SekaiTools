@@ -1,6 +1,6 @@
 using System.Net;
-using SekaiDataFetch;
-using SekaiDataFetch.Source;
+using SekaiToolsFetch;
+using SekaiToolsFetch.Source;
 
 namespace SekaiTools.Tests;
 

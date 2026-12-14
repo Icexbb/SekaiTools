@@ -1,4 +1,4 @@
-namespace SekaiToolsBase.SubStationAlpha;
+namespace SekaiToolsSubtitles.SubStationAlpha;
 
 public class Garbage(string video = "", string audio = "")
 {

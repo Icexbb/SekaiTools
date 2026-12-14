@@ -3,7 +3,7 @@ using SekaiToolsBase.GameScript;
 using SekaiToolsBase.Story;
 using SekaiToolsBase.Story.StoryEvent;
 using SekaiToolsBase.Story.Translation;
-using SekaiToolsGUI.ViewModel.Translate;
+using SekaiToolsWorkbench.ViewModel.Translate;
 using Script = SekaiToolsBase.GameScript.GameScript;
 
 namespace SekaiTools.Tests;

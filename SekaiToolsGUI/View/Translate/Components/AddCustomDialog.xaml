@@ -8,7 +8,7 @@
     xmlns:layout="clr-namespace:SekaiToolsGUI.Control"
     layout:AdaptiveLayout.DialogPurpose="CompactEditor"
     xmlns:components="clr-namespace:SekaiToolsGUI.View.Translate.Components"
-    xmlns:translate="clr-namespace:SekaiToolsGUI.ViewModel.Translate;assembly=SekaiToolsWorkbench"
+    xmlns:translate="clr-namespace:SekaiToolsWorkbench.ViewModel.Translate;assembly=SekaiToolsWorkbench"
     mc:Ignorable="d"
     ui:Design.Background="{DynamicResource ApplicationBackgroundBrush}"
     ui:Design.Foreground="{DynamicResource TextFillColorPrimaryBrush}"

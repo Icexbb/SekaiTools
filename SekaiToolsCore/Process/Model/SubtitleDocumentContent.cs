@@ -1,5 +1,5 @@
 using System.Drawing;
-using SekaiToolsBase.SubStationAlpha;
+using SekaiToolsSubtitles.SubStationAlpha;
 using SekaiToolsCore.Process.Config;
 
 namespace SekaiToolsCore.Process.Model;

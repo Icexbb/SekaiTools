@@ -1,4 +1,4 @@
-using SekaiToolsBase.SubStationAlpha;
+using SekaiToolsSubtitles.SubStationAlpha;
 
 namespace SekaiToolsCore.Process.Model;
 

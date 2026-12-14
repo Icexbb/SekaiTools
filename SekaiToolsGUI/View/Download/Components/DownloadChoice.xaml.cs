@@ -4,9 +4,10 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
-using SekaiDataFetch;
+using SekaiToolsFetch;
 using SekaiToolsGUI.View.Download.Components.Event;
 using SekaiToolsGUI.ViewModel.Download;
+using SekaiToolsWorkbench.ViewModel.Download;
 
 namespace SekaiToolsGUI.View.Download.Components;
 

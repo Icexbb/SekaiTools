@@ -1,15 +1,15 @@
 using System.IO;
 using System.Text.Json;
-using SekaiDataFetch;
-using SekaiDataFetch.Source;
+using SekaiToolsFetch;
+using SekaiToolsFetch.Source;
 using SekaiToolsBase;
 using SekaiToolsConfiguration;
 
-namespace SekaiToolsGUI.ViewModel.Download;
+namespace SekaiToolsWorkbench.ViewModel.Download;
 
 public class DownloadPageModel : ViewModelBase
 {
-    private readonly SourceData[] _defaultSources = SekaiDataFetch.Source.SourceData.Default;
+    private readonly SourceData[] _defaultSources = SekaiToolsFetch.Source.SourceData.Default;
     private Task? _discovery;
     private Task<SourceData[]>? _ranking;
     private bool _automatic;

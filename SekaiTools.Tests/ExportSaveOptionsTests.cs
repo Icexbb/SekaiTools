@@ -1,4 +1,4 @@
-using SekaiToolsGUI.ViewModel.Subtitle;
+using SekaiToolsWorkbench.ViewModel.Subtitle;
 
 namespace SekaiTools.Tests;
 

@@ -1,7 +1,7 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
-using SekaiDataFetch.Item;
-using SekaiDataFetch.List;
+using SekaiToolsFetch.Item;
+using SekaiToolsFetch.List;
 using SekaiToolsBase.DataList;
 
 namespace SekaiTools.Tests;

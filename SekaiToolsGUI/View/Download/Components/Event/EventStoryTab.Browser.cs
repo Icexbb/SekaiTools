@@ -1,6 +1,7 @@
-using SekaiDataFetch;
+using SekaiToolsFetch;
 using SekaiToolsGUI.Interface;
 using SekaiToolsGUI.ViewModel.Download;
+using SekaiToolsWorkbench.ViewModel.Download;
 
 namespace SekaiToolsGUI.View.Download.Components.Event;
 

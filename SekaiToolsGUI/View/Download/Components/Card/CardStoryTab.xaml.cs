@@ -2,11 +2,12 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Media;
-using SekaiDataFetch;
-using SekaiDataFetch.List;
-using SekaiDataFetch.Source;
+using SekaiToolsFetch;
+using SekaiToolsFetch.List;
+using SekaiToolsFetch.Source;
 using SekaiToolsGUI.Interface;
 using SekaiToolsGUI.ViewModel.Download;
+using SekaiToolsWorkbench.ViewModel.Download;
 using SekaiToolsGUI.ViewModel.Setting;
 
 namespace SekaiToolsGUI.View.Download.Components.Card;
@@ -86,7 +87,7 @@ public partial class CardStoryTab : UserControl, IRefreshable
             : dated.OrderBy(story => story.Card.ReleaseAt).ThenBy(story => story.Card.Id);
         ViewModel.CardStories = [.. ordered, .. stories.Where(story => !story.ReleaseTime.HasValue)];
         var view = new ListCollectionView(ViewModel.CardStories);
-        view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(SekaiDataFetch.Item.CardStorySet.ReleaseYearLabel)));
+        view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(SekaiToolsFetch.Item.CardStorySet.ReleaseYearLabel)));
         CardStoryList.ItemsSource = view;
         ResultsChanged?.Invoke(this, EventArgs.Empty);
     }

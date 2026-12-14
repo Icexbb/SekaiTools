@@ -1,6 +1,6 @@
 using System.Drawing;
 
-namespace SekaiToolsBase.SubStationAlpha.AssDraw;
+namespace SekaiToolsSubtitles.SubStationAlpha.AssDraw;
 
 public class Bezier(AssDrawPoint pA, AssDrawPoint pB, AssDrawPoint pC)
     : AssDrawPart("b")

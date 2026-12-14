@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 
-namespace SekaiToolsGUI.ViewModel;
+namespace SekaiToolsWorkbench.ViewModel;
 
 public class ViewModelBase : INotifyPropertyChanged
 {

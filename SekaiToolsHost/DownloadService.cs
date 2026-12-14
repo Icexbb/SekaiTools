@@ -1,6 +1,6 @@
-using SekaiDataFetch;
-using SekaiDataFetch.List;
-using SekaiDataFetch.Source;
+using SekaiToolsFetch;
+using SekaiToolsFetch.List;
+using SekaiToolsFetch.Source;
 using SekaiToolsBase.GameScript;
 
 namespace SekaiToolsHost;

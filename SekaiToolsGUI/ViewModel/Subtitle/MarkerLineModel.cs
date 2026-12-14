@@ -1,3 +1,4 @@
+using SekaiToolsWorkbench.ViewModel;
 using SekaiToolsCore.Process.FrameSet;
 using SekaiToolsCore.Process.Model;
 

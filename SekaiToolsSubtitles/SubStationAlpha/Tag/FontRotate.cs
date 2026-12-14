@@ -1,4 +1,4 @@
-namespace SekaiToolsBase.SubStationAlpha.Tag;
+namespace SekaiToolsSubtitles.SubStationAlpha.Tag;
 
 public abstract class FontRotateBase(int value) : Tag, INestableTag
 {

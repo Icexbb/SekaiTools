@@ -1,3 +1,4 @@
+using SekaiToolsWorkbench.ViewModel;
 namespace SekaiToolsGUI.ViewModel.General;
 
 public class RefreshWaitDialogModel : ViewModelBase

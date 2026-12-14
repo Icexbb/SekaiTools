@@ -1,4 +1,4 @@
-using Updater;
+using SekaiToolsUpdater;
 
 namespace SekaiTools.Tests;
 

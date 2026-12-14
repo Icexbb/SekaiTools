@@ -1,6 +1,6 @@
 using System.Drawing;
 
-namespace SekaiToolsBase.SubStationAlpha.Tag;
+namespace SekaiToolsSubtitles.SubStationAlpha.Tag;
 
 public class RotateCenter(Point point) : Tag
 {

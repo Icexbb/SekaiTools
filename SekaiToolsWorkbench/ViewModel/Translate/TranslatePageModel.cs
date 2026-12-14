@@ -4,7 +4,7 @@ using SekaiToolsBase.Story;
 using SekaiToolsBase.Story.StoryEvent;
 using SekaiToolsBase.Story.Translation;
 
-namespace SekaiToolsGUI.ViewModel.Translate;
+namespace SekaiToolsWorkbench.ViewModel.Translate;
 
 public partial class TranslatePageModel : ViewModelBase
 {

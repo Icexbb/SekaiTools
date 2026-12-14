@@ -7,7 +7,7 @@ using System.Windows.Input;
 using System.Windows.Threading;
 using SekaiToolsBase.GameScript;
 using SekaiToolsGUI.Service;
-using SekaiToolsGUI.ViewModel.Translate;
+using SekaiToolsWorkbench.ViewModel.Translate;
 using SekaiToolsGUI.View.Translate;
 using Wpf.Ui.Appearance;
 

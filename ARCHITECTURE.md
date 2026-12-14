@@ -13,33 +13,33 @@
 | `SekaiToolsSubtitles` | ASS 文档、样式、事件、标签与绘图模型 | 游戏数据、视频识别、文件下载 |
 | `SekaiToolsCore` | 视频读取、模板匹配、FrameSet、字幕生成、处理状态模型与基础设施契约 | HTTP 下载、用户目录、JSON 文件存储、WPF |
 | `SekaiToolsMedia` | VSPipe/FFmpeg 压制管线、编码参数和进度模型 | WPF ViewModel、Snackbar、Windows 电源管理 |
-| `SekaiDataFetch` | 远程游戏数据获取、数据源选择、缓存写入 | 页面控件、导航和提示框 |
+| `SekaiToolsFetch` | 远程游戏数据获取、数据源选择、缓存写入 | 页面控件、导航和提示框 |
 | `SekaiToolsInfrastructure` | 模板资源下载校验、进度与历史文件存储，以及 Core/Media 契约实现 | 页面状态和业务交互 |
 | `SekaiToolsGUI` | WPF 视图、ViewModel、导航、交互编排和 Windows 集成 | 可复用的视频算法、HTTP 实现、FFmpeg 管线 |
-| `SekaiToolsWorkbench` | 无 WPF 依赖的编辑和下载页面模型、导出选项、顺序任务队列 | XAML、控件生命周期、Dispatcher |
+| `SekaiToolsWorkbench` | 无 WPF 依赖的编辑和下载页面模型、剧情筛选与排序、导出选项、顺序任务队列 | XAML、控件生命周期、Dispatcher |
 | `SekaiToolsHost` | macOS 客户端的本地 JSON Lines 入口、非 UI 流程编排 | WPF、SwiftUI 控件、压制页面 |
 | `SekaiToolsMac` | Apple Silicon SwiftUI 客户端，通过子进程调用 Host | 重复实现 C# 识别和翻译规则 |
-| `Updater` | 独立更新进程 | 除统一配置外的主程序程序集依赖 |
+| `SekaiToolsUpdater` | 独立更新进程，发布文件名为 `Updater.exe` | 除统一配置外的主程序程序集依赖 |
 | `SekaiTools.Tests` | 非 UI 项目的单元测试与兼容性测试 | 产品运行时代码 |
 | `SekaiTools.UITests` | Windows x64 进程外 FlaUI/UIA3、隔离数据和失败诊断 | 产品运行时代码、替代真实交互的反射调用 |
 
-`SekaiToolsSubtitles` 暂时保留 `SekaiToolsBase.SubStationAlpha` 公共命名空间，以维持源码与序列化兼容；程序集边界已经独立，命名空间迁移应另行作为破坏性变更处理。
+产品项目使用 `SekaiTools<职责>` 命名，根命名空间与项目名一致。ASS 模型使用 `SekaiToolsSubtitles.SubStationAlpha`，工作台模型使用 `SekaiToolsWorkbench.ViewModel`。
 
 ## 允许的依赖方向
 
 ```text
 SekaiToolsConfiguration     SekaiToolsBase            SekaiToolsSubtitles       SekaiToolsMedia
       ↑                              ↑                       ↑
-      ├──────── SekaiDataFetch       │                       │
+      ├──────── SekaiToolsFetch       │                       │
       └──────── SekaiToolsCore ──────┘                       │
                        ↑                                    │
                        └──── SekaiToolsInfrastructure ───────┘
                                       ↑
                                       │
-                    SekaiToolsGUI ─────┴──→ SekaiDataFetch/Core/Media/Subtitles
+                    SekaiToolsGUI ─────┴──→ SekaiToolsFetch/Core/Media/Subtitles
 
-SekaiToolsGUI → SekaiToolsWorkbench → SekaiDataFetch/Base/Configuration/Core
-Updater → SekaiToolsConfiguration（独立进程，无其他编译期入边）
+SekaiToolsGUI → SekaiToolsWorkbench → SekaiToolsFetch/Base/Configuration/Core
+SekaiToolsUpdater → SekaiToolsConfiguration（独立进程，无项目引用入边）
 SekaiTools.Tests → 所有被测非 UI 项目
 ```
 
@@ -58,16 +58,16 @@ SekaiTools.Tests → 所有被测非 UI 项目
 
 - 游戏 JSON、Story 或翻译领域规则：`SekaiToolsBase`
 - 网络服务地址及默认数据源端点：根目录 `network-endpoints.json`，由 `SekaiToolsConfiguration` 负责加载与校验
-- 正式/隔离测试数据根解析：`SekaiToolsConfiguration.ApplicationPaths`；GUI、Infrastructure 和 DataFetch 共用，Media 临时区通过子进程 TEMP/TMP 隔离，不增加反向依赖
+- 正式/隔离测试数据根解析：`SekaiToolsConfiguration.ApplicationPaths`；GUI、Infrastructure 和 Fetch 共用，Media 临时区通过子进程 TEMP/TMP 隔离，不增加反向依赖
 - ASS 格式及渲染字符串模型：`SekaiToolsSubtitles`
 - 视频识别与字幕生成算法：`SekaiToolsCore`
 - FFmpeg/VapourSynth 流程：`SekaiToolsMedia`
-- HTTP 游戏数据访问：`SekaiDataFetch`
+- HTTP 游戏数据访问：`SekaiToolsFetch`
 - 文件系统、资源服务器、进度历史实现：`SekaiToolsInfrastructure`
 - WPF 控件、依赖 WPF 的 ViewModel、通知、电源请求：`SekaiToolsGUI`
-- 无 WPF 依赖的工作台模型和顺序队列：`SekaiToolsWorkbench`。GUI 与非 UI 测试引用同一程序集。
+- 无 WPF 依赖的工作台模型、剧情筛选与排序和顺序队列：`SekaiToolsWorkbench`。GUI 与非 UI 测试引用同一程序集。
 - 字幕识别任务的启动、恢复与结果收集：`SekaiToolsCore.Process.SubtitleRecognitionSession`，由 GUI 和 Host 共用。检查点收尾由 Core 的 `ProcessingCheckpointSession` 根据处理结果决定，文件写入由 Infrastructure 实现。
 
 当一个功能同时涉及 UI 和业务流程时，先在非 UI 项目中设计参数、结果和进度模型，再由 GUI 做绑定与交互编排。
 
-macOS 移植范围、原生依赖门槛和待验收项见 [macOS 首版移植](docs/macos-port.md)。`Host` 依赖 Core、Base、Infrastructure、DataFetch 和 Configuration，不引用 WPF GUI。Swift Package 不纳入 .NET 解决方案，由 macOS 开发脚本与 CI 构建。
+macOS 移植范围、原生依赖门槛和待验收项见 [macOS 首版移植](docs/macos-port.md)。`Host` 依赖 Core、Base、Infrastructure、Fetch 和 Configuration，不引用 WPF GUI。Swift Package 不纳入 .NET 解决方案，由 macOS 开发脚本与 CI 构建。

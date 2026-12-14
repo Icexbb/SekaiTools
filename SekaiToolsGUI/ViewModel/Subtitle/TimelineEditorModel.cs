@@ -1,3 +1,4 @@
+using SekaiToolsWorkbench.ViewModel;
 using System.Windows.Media;
 
 namespace SekaiToolsGUI.ViewModel.Subtitle;

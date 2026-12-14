@@ -34,7 +34,7 @@
 
 查询复用项目代理，各文件超时 10 秒；验证通过后原子更新源专属缓存，其中 `events` 保存为 `gameEvents.json`。查询不改变下载页当前源，后台只更新标识、不重建编辑行；清除或切换剧本会取消旧查询。断网时可使用缓存，无法解析时保留类别及原始来源标识。
 
-这是语音复用的启发式判断：闪回台词占多数时可能反向判断，标识不能证明画面处于闪回。实现入口为 [来源解析](../SekaiToolsBase/Story/FlashbackEventCatalog.cs) 和 [缓存及下载回退](../SekaiDataFetch/FlashbackEventService.cs)，回归覆盖见 [来源测试](../SekaiTools.Tests/FlashbackEventTests.cs)。
+这是语音复用的启发式判断：闪回台词占多数时可能反向判断，标识不能证明画面处于闪回。实现入口为 [来源解析](../SekaiToolsBase/Story/FlashbackEventCatalog.cs) 和 [缓存及下载回退](../SekaiToolsFetch/FlashbackEventService.cs)，回归覆盖见 [来源测试](../SekaiTools.Tests/FlashbackEventTests.cs)。
 
 ## 保存标签与覆盖确认
 

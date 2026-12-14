@@ -1,4 +1,4 @@
-namespace SekaiToolsBase.SubStationAlpha.AssDraw;
+namespace SekaiToolsSubtitles.SubStationAlpha.AssDraw;
 
 public class Append(AssDrawPoint p) : AssDrawPart("p")
 {

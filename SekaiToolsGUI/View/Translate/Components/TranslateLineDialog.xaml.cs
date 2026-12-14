@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using SekaiToolsGUI.ViewModel.Translate;
+using SekaiToolsWorkbench.ViewModel.Translate;
 using Wpf.Ui.Abstractions.Controls;
 
 namespace SekaiToolsGUI.View.Translate.Components;

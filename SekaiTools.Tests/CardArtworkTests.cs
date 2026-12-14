@@ -1,5 +1,5 @@
-using SekaiDataFetch;
-using SekaiDataFetch.Source;
+using SekaiToolsFetch;
+using SekaiToolsFetch.Source;
 using SekaiToolsBase.DataList;
 
 namespace SekaiTools.Tests;

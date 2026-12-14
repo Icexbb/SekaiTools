@@ -10,7 +10,7 @@ public class ProjectDependencyTests
         { "SekaiToolsConfiguration", [] },
         { "SekaiToolsSubtitles", [] },
         { "SekaiToolsMedia", ["SekaiToolsBase"] },
-        { "SekaiDataFetch", ["SekaiToolsBase", "SekaiToolsConfiguration"] },
+        { "SekaiToolsFetch", ["SekaiToolsBase", "SekaiToolsConfiguration"] },
         { "SekaiToolsCore", ["SekaiToolsBase", "SekaiToolsSubtitles"] },
         {
             "SekaiToolsInfrastructure",
@@ -19,15 +19,15 @@ public class ProjectDependencyTests
         {
             "SekaiToolsGUI",
             [
-                "SekaiDataFetch", "SekaiToolsConfiguration", "SekaiToolsCore", "SekaiToolsInfrastructure",
+                "SekaiToolsFetch", "SekaiToolsConfiguration", "SekaiToolsCore", "SekaiToolsInfrastructure",
                 "SekaiToolsMedia", "SekaiToolsSubtitles", "SekaiToolsWorkbench"
             ]
         },
         {
             "SekaiToolsWorkbench",
-            ["SekaiDataFetch", "SekaiToolsBase", "SekaiToolsConfiguration", "SekaiToolsCore"]
+            ["SekaiToolsFetch", "SekaiToolsBase", "SekaiToolsConfiguration", "SekaiToolsCore"]
         },
-        { "Updater", ["SekaiToolsConfiguration"] }
+        { "SekaiToolsUpdater", ["SekaiToolsConfiguration"] }
     };
 
     [Theory]
@@ -56,8 +56,8 @@ public class ProjectDependencyTests
         var buildUpdater = document.Descendants("Target")
             .Single(element => element.Attribute("Name")?.Value == "BuildUpdater");
         var updaterBuild = buildUpdater.Descendants("MSBuild")
-            .Single(element => element.Attribute("Projects")?.Value.Contains("Updater.csproj",
-                StringComparison.OrdinalIgnoreCase) == true);
+            .Single(element => string.Equals(element.Attribute("Projects")?.Value,
+                @"..\SekaiToolsUpdater\SekaiToolsUpdater.csproj", StringComparison.OrdinalIgnoreCase));
         var targets = updaterBuild.Attribute("Targets")?.Value
             .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
 

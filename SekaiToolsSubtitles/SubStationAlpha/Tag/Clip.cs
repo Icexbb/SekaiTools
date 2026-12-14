@@ -1,6 +1,6 @@
 using System.Drawing;
 
-namespace SekaiToolsBase.SubStationAlpha.Tag;
+namespace SekaiToolsSubtitles.SubStationAlpha.Tag;
 
 public abstract class ClipBase(Point from, Point to) : Tag, INestableTag
 {

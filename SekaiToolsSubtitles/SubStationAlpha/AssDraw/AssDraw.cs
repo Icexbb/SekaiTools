@@ -1,6 +1,6 @@
 using System.Drawing;
 
-namespace SekaiToolsBase.SubStationAlpha.AssDraw;
+namespace SekaiToolsSubtitles.SubStationAlpha.AssDraw;
 
 public class AssDraw(params AssDrawPart[] parts) : AssDrawPart("")
 {

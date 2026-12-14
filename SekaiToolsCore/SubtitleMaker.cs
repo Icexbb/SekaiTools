@@ -1,17 +1,17 @@
 using System.Drawing;
 using SekaiToolsBase;
 using SekaiToolsBase.Story.StoryEvent;
-using SekaiToolsBase.SubStationAlpha;
-using SekaiToolsBase.SubStationAlpha.AssDraw;
-using SekaiToolsBase.SubStationAlpha.Tag;
-using SekaiToolsBase.SubStationAlpha.Tag.Modded;
+using SekaiToolsSubtitles.SubStationAlpha;
+using SekaiToolsSubtitles.SubStationAlpha.AssDraw;
+using SekaiToolsSubtitles.SubStationAlpha.Tag;
+using SekaiToolsSubtitles.SubStationAlpha.Tag.Modded;
 using SekaiToolsBase.Utils;
 using SekaiToolsCore.Match.TemplateMatcher;
 using SekaiToolsCore.Process.Config;
 using SekaiToolsCore.Process.FrameSet;
 using SekaiToolsCore.Process.Model;
 using SekaiToolsCore.Utils;
-using SubtitleEvent = SekaiToolsBase.SubStationAlpha.Event;
+using SubtitleEvent = SekaiToolsSubtitles.SubStationAlpha.Event;
 
 namespace SekaiToolsCore;
 

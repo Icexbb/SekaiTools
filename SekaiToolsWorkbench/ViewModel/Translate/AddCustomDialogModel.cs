@@ -1,4 +1,4 @@
-namespace SekaiToolsGUI.ViewModel.Translate;
+namespace SekaiToolsWorkbench.ViewModel.Translate;
 
 public class AddCustomDialogModel : ViewModelBase
 {

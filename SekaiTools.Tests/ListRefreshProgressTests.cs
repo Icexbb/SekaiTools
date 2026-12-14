@@ -1,4 +1,4 @@
-using SekaiDataFetch.List;
+using SekaiToolsFetch.List;
 
 namespace SekaiTools.Tests;
 

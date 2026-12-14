@@ -1,4 +1,4 @@
-using SekaiToolsGUI.Service;
+using SekaiToolsWorkbench.Service;
 
 namespace SekaiTools.Tests;
 

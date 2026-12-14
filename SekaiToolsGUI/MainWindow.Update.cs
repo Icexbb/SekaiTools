@@ -7,7 +7,7 @@ using System.Windows;
 using Microsoft.Extensions.Logging;
 using SekaiToolsBase;
 using SekaiToolsGUI.ViewModel.Setting;
-using Updater;
+using SekaiToolsUpdater;
 using Wpf.Ui;
 using Wpf.Ui.Controls;
 using Wpf.Ui.Extensions;

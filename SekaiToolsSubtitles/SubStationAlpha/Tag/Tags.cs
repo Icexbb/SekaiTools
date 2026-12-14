@@ -1,7 +1,7 @@
 using System.Drawing;
-using SekaiToolsBase.SubStationAlpha.Tag.Modded;
+using SekaiToolsSubtitles.SubStationAlpha.Tag.Modded;
 
-namespace SekaiToolsBase.SubStationAlpha.Tag;
+namespace SekaiToolsSubtitles.SubStationAlpha.Tag;
 
 public partial class Tags(params Tag[] tags)
 {

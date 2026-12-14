@@ -1,3 +1,4 @@
+using SekaiToolsWorkbench.ViewModel;
 using System.ComponentModel;
 using SekaiToolsCore.Process;
 using SekaiToolsGUI.View.Subtitle.Components;

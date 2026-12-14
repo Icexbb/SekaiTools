@@ -1,4 +1,4 @@
-using SekaiToolsGUI.ViewModel.Translate;
+using SekaiToolsWorkbench.ViewModel.Translate;
 using Wpf.Ui.Controls;
 
 namespace SekaiToolsGUI.View.Translate.Components;

@@ -34,9 +34,9 @@
     </ItemGroup>
 
     <ItemGroup>
-        <Compile Include="..\Updater\UpdatePaths.cs;..\Updater\UpdatePackage.cs;..\Updater\UpdateHandoff.cs" LinkBase="Update"/>
+        <Compile Include="..\SekaiToolsUpdater\UpdatePaths.cs;..\SekaiToolsUpdater\UpdatePackage.cs;..\SekaiToolsUpdater\UpdateHandoff.cs" LinkBase="Update"/>
         <ProjectReference Include="..\SekaiToolsWorkbench\SekaiToolsWorkbench.csproj"/>
-        <ProjectReference Include="..\SekaiDataFetch\SekaiDataFetch.csproj"/>
+        <ProjectReference Include="..\SekaiToolsFetch\SekaiToolsFetch.csproj"/>
         <ProjectReference Include="..\SekaiToolsCore\SekaiToolsCore.csproj"/>
         <ProjectReference Include="..\SekaiToolsInfrastructure\SekaiToolsInfrastructure.csproj"/>
         <ProjectReference Include="..\SekaiToolsMedia\SekaiToolsMedia.csproj"/>
@@ -233,6 +233,7 @@
         <PropertyGroup>
             <OutputDir Condition="'$(PublishDir)' != ''">$(PublishDir)</OutputDir>
             <OutputDir Condition="'$(PublishDir)' == ''">$(OutputPath)</OutputDir>
+            <UpdaterPublishDir>$([System.IO.Path]::GetFullPath('$(IntermediateOutputPath)updater', '$(MSBuildProjectDirectory)'))\</UpdaterPublishDir>
         </PropertyGroup>
 
         <!-- 构建 Updater 项目 -->
@@ -242,14 +243,14 @@
         <Message Text="========================================" Importance="high"/>
 
         <!-- Updater 不在 GUI 的静态项目引用图中，发布前必须显式还原。 -->
-        <MSBuild Projects="..\Updater\Updater.csproj"
+        <MSBuild Projects="..\SekaiToolsUpdater\SekaiToolsUpdater.csproj"
                  Targets="Restore;Publish"
-                 Properties="Configuration=$(Configuration);PublishDir=..\Updater\build\;PublishSingleFile=true"/>
+                 Properties="Configuration=$(Configuration);RuntimeIdentifier=win-x64;PublishDir=$(UpdaterPublishDir);PublishSingleFile=true"/>
 
         <!-- 将 Updater 单文件可执行文件复制到主程序发布目录 -->
         <ItemGroup>
-            <UpdaterFiles Include="..\Updater\build\Updater.exe"/>
-            <UpdaterFiles Include="..\Updater\7zr.exe"/>
+            <UpdaterFiles Include="$(UpdaterPublishDir)Updater.exe"/>
+            <UpdaterFiles Include="..\SekaiToolsUpdater\7zr.exe"/>
         </ItemGroup>
         <Copy SourceFiles="@(UpdaterFiles)"
               DestinationFolder="$([System.IO.Path]::Combine($(OutputDir), tools, updater))"/>

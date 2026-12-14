@@ -8,5 +8,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../SekaiToolsGUI/SekaiToolsGUI.csproj" />
+    <ProjectReference Include="../../SekaiToolsWorkbench/SekaiToolsWorkbench.csproj" />
   </ItemGroup>
 </Project>

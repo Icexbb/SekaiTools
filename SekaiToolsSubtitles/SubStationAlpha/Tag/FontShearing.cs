@@ -1,4 +1,4 @@
-namespace SekaiToolsBase.SubStationAlpha.Tag;
+namespace SekaiToolsSubtitles.SubStationAlpha.Tag;
 
 public abstract class FontShearing(float factor) : Tag, INestableTag
 {

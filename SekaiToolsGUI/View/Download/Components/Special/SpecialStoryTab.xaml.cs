@@ -2,8 +2,8 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using SekaiDataFetch.List;
-using SekaiDataFetch.Source;
+using SekaiToolsFetch.List;
+using SekaiToolsFetch.Source;
 using SekaiToolsGUI.Interface;
 using SekaiToolsGUI.ViewModel.Download;
 using SekaiToolsGUI.ViewModel.Setting;
@@ -58,7 +58,7 @@ public partial class SpecialStoryTab : UserControl, IRefreshable
         var previousStory = SpecialStoryTypeSelector.SelectedValue as string;
         _stories = ListSpecialStory.Data.Keys
             .Select(title => new StoryOption(title,
-                SekaiDataFetch.Item.StoryCatalogTime.LocalTime(ListSpecialStory.Data[title].SpecialStory.StartAt)))
+                SekaiToolsFetch.Item.StoryCatalogTime.LocalTime(ListSpecialStory.Data[title].SpecialStory.StartAt)))
             .OrderByDescending(option => option.Start)
             .ToArray();
         var years = new[] { AllYears }.Concat(_stories.Select(story => story.Year).Distinct()

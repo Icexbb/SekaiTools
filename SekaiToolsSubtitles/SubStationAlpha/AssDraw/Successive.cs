@@ -1,4 +1,4 @@
-namespace SekaiToolsBase.SubStationAlpha.AssDraw;
+namespace SekaiToolsSubtitles.SubStationAlpha.AssDraw;
 
 public class Successive(params AssDrawPoint[] parts) : AssDrawPart("s")
 {

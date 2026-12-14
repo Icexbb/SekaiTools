@@ -1,4 +1,4 @@
-namespace SekaiToolsBase.SubStationAlpha.Tag.Modded;
+namespace SekaiToolsSubtitles.SubStationAlpha.Tag.Modded;
 
 public class Jitter(int left, int right, int up, int down, int period, int? seed = null)
     : Tag, INestableTag

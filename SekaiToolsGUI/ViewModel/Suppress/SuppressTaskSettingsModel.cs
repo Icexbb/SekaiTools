@@ -1,3 +1,4 @@
+using SekaiToolsWorkbench.ViewModel;
 using System.IO;
 using Emgu.CV;
 using Emgu.CV.CvEnum;

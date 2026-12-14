@@ -1,5 +1,5 @@
 using SekaiToolsInfrastructure.Resources;
-using SekaiDataFetch.List;
+using SekaiToolsFetch.List;
 using SekaiToolsGUI.ViewModel.General;
 using Wpf.Ui.Controls;
 

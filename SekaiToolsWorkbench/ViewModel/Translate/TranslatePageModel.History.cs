@@ -3,9 +3,9 @@ using SekaiToolsBase.GameScript;
 using SekaiToolsBase.Story;
 using SekaiToolsBase.Story.StoryEvent;
 using SekaiToolsBase.Story.Translation;
-using Change = SekaiToolsBase.Story.Translation.TranslationEditHistory<SekaiToolsGUI.ViewModel.Translate.TranslatePageModel.EditValue>.Change;
+using Change = SekaiToolsBase.Story.Translation.TranslationEditHistory<SekaiToolsWorkbench.ViewModel.Translate.TranslatePageModel.EditValue>.Change;
 
-namespace SekaiToolsGUI.ViewModel.Translate;
+namespace SekaiToolsWorkbench.ViewModel.Translate;
 
 public partial class TranslatePageModel
 {

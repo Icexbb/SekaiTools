@@ -1,4 +1,4 @@
-namespace SekaiToolsBase.SubStationAlpha.Tag.Modded;
+namespace SekaiToolsSubtitles.SubStationAlpha.Tag.Modded;
 
 public class MovableVectorClip(int x1, int y1, int? x2 = null, int? y2 = null, int? time1 = null, int? time2 = null)
     : Tag

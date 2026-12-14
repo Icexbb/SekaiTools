@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace SekaiToolsBase.SubStationAlpha;
+namespace SekaiToolsSubtitles.SubStationAlpha;
 
 public class Subtitle(
     ScriptInfo scriptInfo,

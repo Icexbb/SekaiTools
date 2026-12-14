@@ -1,6 +1,6 @@
 using SekaiToolsBase.Story.Translation;
 
-namespace SekaiToolsGUI.ViewModel.Translate;
+namespace SekaiToolsWorkbench.ViewModel.Translate;
 
 public class TranslateItemModel : ViewModelBase
 {

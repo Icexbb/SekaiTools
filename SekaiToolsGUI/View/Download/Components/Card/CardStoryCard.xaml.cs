@@ -5,10 +5,11 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
-using SekaiDataFetch;
-using SekaiDataFetch.Source;
-using SekaiDataFetch.Item;
+using SekaiToolsFetch;
+using SekaiToolsFetch.Source;
+using SekaiToolsFetch.Item;
 using SekaiToolsGUI.ViewModel.Download;
+using SekaiToolsWorkbench.ViewModel.Download;
 
 namespace SekaiToolsGUI.View.Download.Components.Card;
 

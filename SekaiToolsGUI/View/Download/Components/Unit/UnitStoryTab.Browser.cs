@@ -1,8 +1,9 @@
 using System.Windows.Controls;
-using SekaiDataFetch;
-using SekaiDataFetch.Item;
+using SekaiToolsFetch;
+using SekaiToolsFetch.Item;
 using SekaiToolsGUI.Interface;
 using SekaiToolsGUI.ViewModel.Download;
+using SekaiToolsWorkbench.ViewModel.Download;
 
 namespace SekaiToolsGUI.View.Download.Components.Unit;
 

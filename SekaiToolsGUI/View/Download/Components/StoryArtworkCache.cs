@@ -4,8 +4,8 @@ using System.Text;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Microsoft.Extensions.Logging;
-using SekaiDataFetch;
-using SekaiDataFetch.Source;
+using SekaiToolsFetch;
+using SekaiToolsFetch.Source;
 using SekaiToolsConfiguration;
 using SekaiToolsGUI.ViewModel.Setting;
 

@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using SekaiToolsGUI.ViewModel.Subtitle;
+using SekaiToolsWorkbench.ViewModel.Subtitle;
 using Wpf.Ui.Controls;
 
 namespace SekaiToolsGUI.View.Subtitle.Components;

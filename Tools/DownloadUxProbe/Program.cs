@@ -35,7 +35,7 @@ internal static class Program
         var gui = Assembly.LoadFrom(guiPath);
 
         var wpf = Assembly.LoadFrom(Path.Combine(directory, "Wpf.Ui.dll"));
-        var data = Assembly.LoadFrom(Path.Combine(directory, "SekaiDataFetch.dll"));
+        var data = Assembly.LoadFrom(Path.Combine(directory, "SekaiToolsFetch.dll"));
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
         var rows = new List<object>();
@@ -91,7 +91,7 @@ internal static class Program
                     var item = (FrameworkElement)Activator.CreateInstance(gui.GetType("SekaiToolsGUI.View.Download.Components.DownloadTask", true)!,
                         ["活动剧情 · 较长标题用于检查换行和操作按钮是否被遮挡 · 第 12 章", "https://download.invalid/" + state + ".json", "测试数据源", output])!;
                     item.GetType().GetMethod("ChangeStatus")!.Invoke(item,
-                        [Enum.Parse(data.GetType("SekaiDataFetch.DownloadStatus", true)!, state), state == "Failed" ? "连接失败，请检查网络或代理后重试。" : null]);
+                        [Enum.Parse(data.GetType("SekaiToolsFetch.DownloadStatus", true)!, state), state == "Failed" ? "连接失败，请检查网络或代理后重试。" : null]);
                     list.Items.Add(item);
                 }
                 page.GetType().GetMethod("UpdateTaskListState", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(page, null);
@@ -139,10 +139,10 @@ internal static class Program
     {
         var domain = Assembly.LoadFrom(Path.Combine(Path.GetDirectoryName(gui.Location)!, "SekaiToolsBase.dll"));
         object Parse(string name, string json) => JsonSerializer.Deserialize(json, domain.GetType("SekaiToolsBase.DataList." + name, true)!)!;
-        object Make(string name, params object[] values) => Activator.CreateInstance(data.GetType("SekaiDataFetch.Item." + name, true)!, values)!;
+        object Make(string name, params object[] values) => Activator.CreateInstance(data.GetType("SekaiToolsFetch.Item." + name, true)!, values)!;
         object Collection(string name)
         {
-            var type = data.GetType("SekaiDataFetch.List.List" + name + "Story", true)!;
+            var type = data.GetType("SekaiToolsFetch.List.List" + name + "Story", true)!;
             var instance = type.GetProperty("Instance")!.GetValue(null);
             return type.GetField("Data")?.GetValue(instance) ?? type.GetProperty("Data")!.GetValue(instance)!;
         }
@@ -333,12 +333,12 @@ internal static class Program
 
     private static object CreateFakeBatch(Assembly data)
     {
-        var jobType = data.GetType("SekaiDataFetch.DownloadJob", true)!;
-        var policyType = data.GetType("SekaiDataFetch.ExistingFilePolicy", true)!;
+        var jobType = data.GetType("SekaiToolsFetch.DownloadJob", true)!;
+        var policyType = data.GetType("SekaiToolsFetch.ExistingFilePolicy", true)!;
         var parameters = new[] { Expression.Parameter(jobType), Expression.Parameter(policyType), Expression.Parameter(typeof(CancellationToken)) };
         var body = Expression.Call(typeof(Program).GetMethod(nameof(FakeDownload), BindingFlags.Static | BindingFlags.NonPublic)!,
             Expression.Convert(parameters[0], typeof(object)), parameters[2]);
-        return data.GetType("SekaiDataFetch.DownloadBatch", true)!.GetConstructors(BindingFlags.Instance | BindingFlags.NonPublic)
+        return data.GetType("SekaiToolsFetch.DownloadBatch", true)!.GetConstructors(BindingFlags.Instance | BindingFlags.NonPublic)
             .Single().Invoke([Expression.Lambda(body, parameters).Compile()]);
     }
 
@@ -359,13 +359,13 @@ internal static class Program
             null, [typeof(bool)], null)!.Invoke([false]);
         var host = new Window { Content = page, Width = 1280, Height = 800, Left = -15000, Top = -15000, ShowActivated = false, ShowInTaskbar = false };
         app.MainWindow = host;
-        var jobType = data.GetType("SekaiDataFetch.DownloadJob", true)!;
-        var policyType = data.GetType("SekaiDataFetch.ExistingFilePolicy", true)!;
+        var jobType = data.GetType("SekaiToolsFetch.DownloadJob", true)!;
+        var policyType = data.GetType("SekaiToolsFetch.ExistingFilePolicy", true)!;
         var parameters = new[] { Expression.Parameter(jobType), Expression.Parameter(policyType), Expression.Parameter(typeof(CancellationToken)) };
         var body = Expression.Call(typeof(Program).GetMethod(nameof(FakeDownload), BindingFlags.Static | BindingFlags.NonPublic)!,
             Expression.Convert(parameters[0], typeof(object)), parameters[2]);
         var callback = Expression.Lambda(body, parameters).Compile();
-        var batchType = data.GetType("SekaiDataFetch.DownloadBatch", true)!;
+        var batchType = data.GetType("SekaiToolsFetch.DownloadBatch", true)!;
         var batch = batchType.GetConstructors(BindingFlags.Instance | BindingFlags.NonPublic).Single().Invoke([callback]);
         type.GetField("_batch", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(page, batch);
         var add = type.GetMethod("AddTask")!;

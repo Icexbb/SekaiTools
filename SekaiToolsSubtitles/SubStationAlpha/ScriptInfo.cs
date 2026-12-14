@@ -1,4 +1,4 @@
-namespace SekaiToolsBase.SubStationAlpha;
+namespace SekaiToolsSubtitles.SubStationAlpha;
 
 public class ScriptInfo(
     int playResX,

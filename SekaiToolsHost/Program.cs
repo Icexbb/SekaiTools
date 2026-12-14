@@ -1,6 +1,6 @@
 using System.Text;
 using System.Text.Json;
-using SekaiDataFetch.Source;
+using SekaiToolsFetch.Source;
 using SekaiToolsHost;
 
 Console.InputEncoding = Encoding.UTF8;

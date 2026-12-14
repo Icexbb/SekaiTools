@@ -1,5 +1,5 @@
 using SekaiToolsBase.Story;
-using SekaiToolsBase.SubStationAlpha;
+using SekaiToolsSubtitles.SubStationAlpha;
 using SekaiToolsCore.Abstractions;
 using SekaiToolsCore.Match.TemplateMatcher;
 using SekaiToolsCore.Process.FrameSet;
