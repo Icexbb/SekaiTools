@@ -6,6 +6,9 @@ using Emgu.CV;
 using Emgu.CV.CvEnum;
 using Emgu.CV.Structure;
 using SekaiToolsBase.GameScript;
+using SekaiToolsBase.Story.StoryEvent;
+using SekaiToolsCore.Match.TemplateMatcher;
+using SekaiToolsCore.Process.FrameSet;
 using SekaiToolsCore;
 using SekaiToolsCore.Abstractions;
 using SekaiToolsCore.Process;
@@ -85,6 +88,178 @@ public class VideoProcessorLifecycleTests
         {
             if (Directory.Exists(directory)) Directory.Delete(directory, true);
         }
+    }
+
+    [Fact]
+    public async Task RegisteredTracksCancelAndResumeAtTheSameParallelFrameBoundary()
+    {
+        using var fixture = new Fixture();
+        var config = fixture.CreateConfig();
+        var callbacks = new VideoProcessCallbacks { IsPreviewEnabled = () => false };
+        var processors = CreateProfile("tracks/1");
+        var serialConfig = fixture.CreateConfig(new RecognitionPerformanceOptions
+        { EnableParallelTrackRecognition = false });
+        using var uninterrupted = new SubtitleRecognitionSession(serialConfig, callbacks, fixture, fixture,
+            recognitionProfile: processors);
+        uninterrupted.Start("uninterrupted");
+        await uninterrupted.WaitAsync().WaitAsync(TimeSpan.FromSeconds(10));
+
+        using var rendezvous = new Barrier(3);
+        Action cancel = () => { };
+        using var interrupted = new SubtitleRecognitionSession(config, callbacks, fixture, fixture,
+            recognitionProfile: CreateProfile("tracks/1", () => cancel(), index =>
+            {
+                if (index == 2) Assert.True(rendezvous.SignalAndWait(TimeSpan.FromSeconds(8)));
+            }));
+        cancel = interrupted.Stop;
+        interrupted.Start("interrupted");
+        await interrupted.WaitAsync().WaitAsync(TimeSpan.FromSeconds(10));
+        var saved = interrupted.Processor.CaptureState();
+        Assert.Equal(ProcessStopReason.Canceled, saved.StopReason);
+        Assert.Equal(4, saved.FrameIndex);
+        Assert.Equal("tracks/1", saved.Metadata!.RecognitionIdentity);
+        Assert.Equal(1, saved.ContentState!.Value.GetInt32());
+        Assert.Equal(4, Assert.Single(saved.Dialog!.FrameSets).Frames[^1].Index);
+        Assert.Equal(4, Assert.Single(saved.Banner!.FrameSets).End);
+        Assert.Equal(4, Assert.Single(saved.Marker!.FrameSets).Frames[^1].Index);
+        Assert.Equal(3, interrupted.Processor.ParallelRecognitionFrames);
+        Assert.Equal(3, interrupted.Processor.AllTracksParallelRecognitionFrames);
+
+        var restored = JsonSerializer.Deserialize<ProcessingState>(JsonSerializer.Serialize(saved))!;
+        using var mismatched = new SubtitleRecognitionSession(config, callbacks, fixture, fixture,
+            recognitionProfile: CreateProfile("tracks/2"));
+        Assert.Contains("识别处理器", Assert.Throws<InvalidDataException>(
+            () => mismatched.Processor.ApplyState(restored)).Message);
+
+        using var resumed = new SubtitleRecognitionSession(config, callbacks, fixture, fixture,
+            recognitionProfile: processors);
+        resumed.Start("resume", restored);
+        await resumed.WaitAsync().WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(ProcessStopReason.Completed, resumed.Processor.StopReason);
+        Assert.Equal(0, uninterrupted.Processor.ParallelRecognitionFrames);
+        Assert.Equal(4, resumed.Processor.ParallelRecognitionFrames);
+        Assert.Equal(4, resumed.Processor.AllTracksParallelRecognitionFrames);
+        Assert.Equal(JsonSerializer.Serialize(uninterrupted.Processor.CaptureState()),
+            JsonSerializer.Serialize(resumed.Processor.CaptureState()));
+        Assert.Equal(2, Assert.Single(resumed.CollectResult().Banners).StartIndex());
+        Assert.Equal(2, Assert.Single(resumed.CollectResult().Markers).StartIndex());
+    }
+
+    private static RecognitionProcessorProfile CreateProfile(string identity, Action? cancel = null,
+        Action<int>? frameStarted = null) => new(identity,
+        Content: _ => new TestContentRecognizer(),
+        Dialog: context => new TestDialogRecognizer(context, frameStarted),
+        Banner: context =>
+        {
+            var track = new BannerBaseFrameSet(new BannerStoryEvent("Location", 0), context.Video.Fps);
+            return new TestVisualRecognizer<BannerBaseFrameSet, BannerMatcherStateDto>(track,
+                index =>
+                {
+                    frameStarted?.Invoke(index);
+                    track.Add(index);
+                    if (index == 4) cancel?.Invoke();
+                },
+                () => new BannerMatcherStateDto
+                {
+                    FrameSets = [new BannerFrameSetDto
+                    {
+                        Start = track.StartIndex(), End = track.EndIndex(), Finished = track.Finished
+                    }]
+                },
+                state => TimelineFrameSetState.Apply(track, Assert.Single(state.FrameSets)));
+        },
+        Marker: context =>
+        {
+            var track = new MarkerBaseFrameSet(new MarkerStoryEvent("Marker", 0), context.Video.Fps);
+            return new TestVisualRecognizer<MarkerBaseFrameSet, MarkerMatcherStateDto>(track,
+                index =>
+                {
+                    frameStarted?.Invoke(index);
+                    track.Frames.Add(new MarkerFrameResult(index, context.Video.Fps, new Point(10, 10)));
+                },
+                () => new MarkerMatcherStateDto
+                {
+                    FrameSets = [new MarkerFrameSetDto
+                    {
+                        Finished = track.Finished,
+                        Frames = track.Frames.Select(frame => new FrameResultDto(frame.Index, frame.Point.X,
+                            frame.Point.Y)).ToList()
+                    }]
+                },
+                state => TimelineFrameSetState.Apply(track, Assert.Single(state.FrameSets)));
+        });
+
+    private sealed class TestContentRecognizer : IContentRecognizer
+    {
+        private int _processedFrames;
+        public bool Finished { get; private set; }
+
+        public void Process(FrameMatchContext frame)
+        {
+            _processedFrames++;
+            Finished = true;
+        }
+
+        public void ForceFinish() => Finished = true;
+        public JsonElement? SaveState() => JsonSerializer.SerializeToElement(_processedFrames);
+        public void RestoreState(JsonElement state) => _processedFrames = state.GetInt32();
+        public void Dispose() { }
+    }
+
+    private sealed class TestDialogRecognizer(RecognitionProcessorContext context, Action<int>? frameStarted)
+        : IDialogRecognizer
+    {
+        public List<DialogBaseFrameSet> Set { get; } =
+            [new DialogBaseFrameSet(new DialogStoryEvent(0, "Dialogue", 0, "", false, false), context.Video.Fps)];
+        public List<MatcherDiagnostic> Diagnostics { get; } = [];
+        public bool Finished => Set[0].Finished;
+        public int LastNotProcessedIndex() => Finished ? -1 : 0;
+
+        public bool Process(FrameMatchContext frame, int frameIndex, FrameMatchContext? previous, int previousIndex)
+        {
+            frameStarted?.Invoke(frameIndex);
+            Set[0].Frames.Add(new DialogFrameResult(frameIndex, context.Video.Fps, Point.Empty));
+            Set[0].Finished = frameIndex == 8;
+            // Both visual tracks are tracking and must continue even while dialogue matches.
+            return true;
+        }
+
+        public DialogMatcherStateDto SaveState(bool checkpoint) => new()
+        {
+            FrameSets = [new DialogFrameSetDto
+            {
+                Finished = Finished,
+                Frames = Set[0].Frames.Select(frame => new FrameResultDto(frame.Index, frame.Point.X,
+                    frame.Point.Y)).ToList()
+            }]
+        };
+
+        public void RestoreState(DialogMatcherStateDto state) =>
+            TimelineFrameSetState.Apply(Set[0], Assert.Single(state.FrameSets));
+
+        public void Dispose() { }
+    }
+
+    private sealed class TestVisualRecognizer<TTrack, TState>(
+        TTrack track, Action<int> recognize, Func<TState> save, Action<TState> restore)
+        : IVisualTrackRecognizer<TTrack, TState> where TTrack : BaseFrameSet
+    {
+        public List<TTrack> Set { get; } = [track];
+        public List<MatcherDiagnostic> Diagnostics { get; } = [];
+        public bool Finished => track.Finished;
+        public bool IsTracking => !Finished;
+        public int LastNotProcessedIndex() => Finished ? -1 : 0;
+        public bool Probe(FrameMatchContext frame) => true;
+
+        public void Process(FrameMatchContext frame, int frameIndex, FrameMatchContext? previous, int previousIndex)
+        {
+            recognize(frameIndex);
+            track.Finished = frameIndex == 8;
+        }
+
+        public TState SaveState(bool checkpoint) => save();
+        public void RestoreState(TState state) => restore(state);
+        public void Dispose() { }
     }
 
     [Fact]

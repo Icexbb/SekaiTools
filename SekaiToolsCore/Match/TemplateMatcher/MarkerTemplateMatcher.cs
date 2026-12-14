@@ -21,7 +21,7 @@ public class MarkerTemplateMatcher(
 ) : MatcherStateMachine<MarkerBaseFrameSet>(
     storyData.Markers().Select(d => new MarkerBaseFrameSet(d, videoInfo.Fps)).ToList(),
     (int)Math.Ceiling(videoInfo.Fps.Fps() * 0.5)
-), IDisposable
+), IVisualTrackRecognizer<MarkerBaseFrameSet, MarkerMatcherStateDto>
 {
     private const int MaxLookaheadTargets = 3;
     private readonly CompletedFrameSnapshotCache<MarkerBaseFrameSet, MarkerFrameSetDto> _checkpointFrames = new();
@@ -30,6 +30,10 @@ public class MarkerTemplateMatcher(
     private readonly AdaptiveSearchScheduler _searchScheduler = new();
     private readonly TrackingLossWindow _trackingLoss = new(videoInfo.Fps.Fps());
     private MatchStatus _status;
+    bool IVisualTrackRecognizer<MarkerBaseFrameSet, MarkerMatcherStateDto>.IsTracking => IsTracking;
+
+    bool IVisualTrackRecognizer<MarkerBaseFrameSet, MarkerMatcherStateDto>.Probe(FrameMatchContext frame) => Probe(frame);
+
     internal bool IsTracking => _status == MatchStatus.Matched;
 
     public void Dispose()
@@ -247,6 +251,9 @@ public class MarkerTemplateMatcher(
         return SaveState(false);
     }
 
+    MarkerMatcherStateDto ITrackRecognizer<MarkerBaseFrameSet, MarkerMatcherStateDto>.SaveState(bool checkpoint) =>
+        SaveState(checkpoint);
+
     internal MarkerMatcherStateDto SaveState(bool checkpoint)
     {
         if (!checkpoint) _checkpointFrames.Clear();
@@ -283,12 +290,7 @@ public class MarkerTemplateMatcher(
 
         for (var i = 0; i < state.FrameSets.Count && i < Set.Count; i++)
         {
-            var src = state.FrameSets[i];
-            var dst = Set[i];
-            dst.Finished = src.Finished;
-            dst.Frames.Clear();
-            foreach (var f in src.Frames)
-                dst.Frames.Add(new MarkerFrameResult(f.Index, dst.Fps, new Point(f.X, f.Y)));
+            TimelineFrameSetState.Apply(Set[i], state.FrameSets[i]);
         }
 
         NextUnfinishedIndex();

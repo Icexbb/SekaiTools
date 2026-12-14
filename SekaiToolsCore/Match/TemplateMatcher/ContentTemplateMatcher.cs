@@ -1,5 +1,6 @@
 using System.Drawing;
 using SekaiToolsBase;
+using SekaiToolsCore.Process;
 using SekaiToolsCore.Process.Config;
 using SekaiToolsCore.Process.Model;
 using SekaiToolsCore.Utils;
@@ -10,7 +11,7 @@ namespace SekaiToolsCore.Match.TemplateMatcher;
 public class ContentTemplateMatcher(
     TemplateManager templateManager,
     TemplateMatchCachePool cachePool,
-    Config config) : IDisposable
+    Config config) : IContentRecognizer
 {
     private GaMat Template { get; } = new(templateManager.GetMenuSign(), false);
 

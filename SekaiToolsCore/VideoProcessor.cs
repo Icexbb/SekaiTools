@@ -101,8 +101,11 @@ public class VideoProcessor : IDisposable
         VideoProcessCallbacks callbacks,
         ITemplateResourceProvider resourceProvider,
         IProcessingStatePersistence persistence,
-        IVideoCaptureFactory? captureFactory)
+        IVideoCaptureFactory? captureFactory,
+        RecognitionProcessorProfile? recognitionProfile = null)
     {
+        if (recognitionProfile != null && string.IsNullOrWhiteSpace(recognitionProfile.CheckpointIdentity))
+            throw new ArgumentException("自定义识别器需要可验证的断点标识", nameof(recognitionProfile));
         _config = config;
         _resourceProvider = resourceProvider;
         _checkpoints = new ProcessingCheckpointSession(persistence, () => CaptureState(true));
@@ -130,14 +133,16 @@ public class VideoProcessor : IDisposable
                 Capture = new VideoCapture(config.VideoFilePath);
             }
 
-            DialogMatcher = Creator.DialogMatcher();
-            ContentMatcher = Creator.ContentMatcher();
-            BannerMatcher = Creator.BannerMatcher();
-            MarkerMatcher = Creator.MarkerMatcher();
+            var context = new RecognitionProcessorContext(Creator.VideoInfo, Creator.Story, config, resourceProvider);
+            DialogMatcher = recognitionProfile?.Dialog?.Invoke(context) ?? Creator.DialogMatcher();
+            ContentMatcher = recognitionProfile?.Content?.Invoke(context) ?? Creator.ContentMatcher();
+            BannerMatcher = recognitionProfile?.Banner?.Invoke(context) ?? Creator.BannerMatcher();
+            MarkerMatcher = recognitionProfile?.Marker?.Invoke(context) ?? Creator.MarkerMatcher();
             _stateMetadata = ProcessingStateMetadata.Create(config,
                     VideoStateMetadata.From(Creator.VideoInfo), Creator.Story) with
             {
-                CaptureIdentity = _captureSession?.Identity
+                CaptureIdentity = _captureSession?.Identity,
+                RecognitionIdentity = recognitionProfile?.CheckpointIdentity
             };
         }
         catch
@@ -151,11 +156,11 @@ public class VideoProcessor : IDisposable
     public ProcessStopReason StopReason { get; private set; } = ProcessStopReason.None;
 
     private CancellationTokenSource? TokenSource { get; set; } = new();
-    private ContentTemplateMatcher? ContentMatcher { get; }
+    private IContentRecognizer? ContentMatcher { get; }
 
-    private DialogTemplateMatcher? DialogMatcher { get; }
-    private MarkerTemplateMatcher? MarkerMatcher { get; }
-    private BannerTemplateMatcher? BannerMatcher { get; }
+    private IDialogRecognizer? DialogMatcher { get; }
+    private IVisualTrackRecognizer<MarkerBaseFrameSet, MarkerMatcherStateDto>? MarkerMatcher { get; }
+    private IVisualTrackRecognizer<BannerBaseFrameSet, BannerMatcherStateDto>? BannerMatcher { get; }
 
     private TemplateMatcherCreator? Creator { get; }
     private Task? ProcessingTask { get; set; }
@@ -174,6 +179,9 @@ public class VideoProcessor : IDisposable
         BannerMatcher?.Set.Count ?? 0,
         MarkerMatcher?.Set.Count ?? 0
     );
+
+    public int ParallelRecognitionFrames { get; private set; }
+    public int AllTracksParallelRecognitionFrames { get; private set; }
 
     public ProcessingPerformanceSnapshot Performance => _performanceMetrics.Snapshot();
 
@@ -282,6 +290,7 @@ public class VideoProcessor : IDisposable
             StopReason = StopReason,
             FrameIndex = GetCurrentFrameIndex(),
             ContentFinished = ContentMatcher?.Finished ?? false,
+            ContentState = ContentMatcher?.SaveState()?.Clone(),
             VideoFilePath = _videoPath,
             ScriptFilePath = _scriptPath,
             TranslateFilePath = _translatePath,
@@ -309,6 +318,8 @@ public class VideoProcessor : IDisposable
             !Capture.Set(CapProp.PosFrames, state.FrameIndex))
             throw new InvalidDataException($"视频无法定位到进度帧 {state.FrameIndex}");
 
+        if (state.ContentState is { } contentState)
+            ContentMatcher?.RestoreState(contentState);
         if (state.ContentFinished)
             ContentMatcher?.ForceFinish();
 
@@ -383,6 +394,8 @@ public class VideoProcessor : IDisposable
         _consecutiveExceptionCount = 0;
         _lastProgressCallbackTime = 0;
         _lastFpsCallbackTime = 0;
+        ParallelRecognitionFrames = 0;
+        AllTracksParallelRecognitionFrames = 0;
         _performanceMetrics.Reset();
         Creator?.CachePool.Metrics.Reset();
         if (Creator != null) Creator.CachePool.Metrics.Enabled = _config.PerformanceOptions.CollectDetailedMetrics;
@@ -476,6 +489,7 @@ public class VideoProcessor : IDisposable
         if (Creator == null) throw new NullReferenceException();
         var frameCount = capture.Get(CapProp.FrameCount);
         var markerIndexInDialog = MarkerIndexOfDialog();
+        Func<bool> shouldMatchMarker = MatchMarkerNow;
 
         // 初始化预览通道（有界队列，容量 1）
         _previewChannel = Channel.CreateBounded<(Mat Image, int FrameIndex)>(new BoundedChannelOptions(1)
@@ -486,7 +500,7 @@ public class VideoProcessor : IDisposable
         // 启动预览消费任务
         _previewConsumerTask = StartPreviewConsumer(_previewChannel, token);
 
-        ApplyDebugConfig(capture, DialogMatcher);
+        ApplyDebugConfig(capture, DialogMatcher as DialogTemplateMatcher);
         _processedFrameIndex = (int)capture.Get(CapProp.PosFrames);
         if (_resumePreviousFrameIndex == _processedFrameIndex && _resumePreviousFrameIndex > 0)
         {
@@ -515,6 +529,10 @@ public class VideoProcessor : IDisposable
             MarkerMatcher.LastNotProcessedIndex());
         Logger.Log($"识别性能模式: {_config.PerformanceOptions.Mode}, 帧缓冲容量={capacity}");
 
+        using var parallelTracks = new ParallelTrackRecognition(BannerMatcher, MarkerMatcher,
+            _config.PerformanceOptions.EnableParallelTrackRecognition &&
+            _config.PerformanceOptions.Mode != RecognitionPerformanceMode.MemorySaving && !Debugger.IsAttached);
+        var frameDispatchFailed = false;
         var avgDuration = 0d;
         var frameIndex = _processedFrameIndex;
         var readRetryCount = 0;
@@ -602,61 +620,43 @@ public class VideoProcessor : IDisposable
                 matchingStart = Stopwatch.GetTimestamp();
                 if (ContentMatcher is { Finished: false })
                 {
+                    frameDispatchFailed = true;
                     ContentMatcher.Process(matchFrame);
+                    frameDispatchFailed = false;
                     _checkpoints.OnFrameProcessed(frameIndex);
                     continue;
                 }
 
-                var matchBannerNow = true;
-                if (DialogMatcher is { Finished: false })
-                {
-                    var dialogIndex = DialogMatcher.LastNotProcessedIndex();
-                    var r = DialogMatcher.Process(matchFrame, frameIndex, backcheckFrame, backcheckFrameIndex);
-                    matchBannerNow = !r;
-                    if (DialogMatcher.Set[dialogIndex].Finished)
-                    {
-                        Callbacks.OnNewDialog(DialogMatcher.Set[dialogIndex]);
-                        _checkpoints.OnEventCompleted();
-                    }
-                }
-                else if (BannerMatcher is { Finished: true } && MarkerMatcher is { Finished: true })
-                {
+                if (DialogMatcher.Finished && BannerMatcher.Finished && MarkerMatcher.Finished)
                     break;
-                }
 
+                frameDispatchFailed = true;
                 var independentProbeDue = IndependentEventProbe.IsDue(frameIndex, VideoInfo.Fps.Fps());
-                if (BannerMatcher is { Finished: false } && (matchBannerNow || BannerMatcher.IsTracking ||
-                                                             (independentProbeDue && BannerMatcher.Probe(matchFrame))))
+                var complete = parallelTracks.ProcessWithDialog(DialogMatcher, matchFrame, frameIndex,
+                    backcheckFrame, backcheckFrameIndex, shouldMatchMarker, independentProbeDue);
+                if (complete.Banner is { } banner)
                 {
-                    var bannerIndex = BannerMatcher.LastNotProcessedIndex();
-                    BannerMatcher.Process(matchFrame, frameIndex, backcheckFrame, backcheckFrameIndex);
-                    if (BannerMatcher.Set[bannerIndex].Finished)
+                    try
                     {
-                        try
-                        {
-                            _bannerTimingRefiner ??= new BannerTimingRefiner(_videoPath, VideoInfo.Fps.Fps());
-                            _bannerTimingRefiner.Refine(BannerMatcher.Set[bannerIndex], token);
-                        }
-                        catch (Exception exception) when (exception is not OperationCanceledException)
-                        {
-                            Logger.Log($"地点动画边界复核失败，保留原识别区间: {exception.Message}", ExtLogLevel.Warning);
-                        }
-                        Callbacks.OnNewBanner(BannerMatcher.Set[bannerIndex]);
-                        _checkpoints.OnEventCompleted();
+                        _bannerTimingRefiner ??= new BannerTimingRefiner(_videoPath, VideoInfo.Fps.Fps());
+                        _bannerTimingRefiner.Refine(banner, token);
+                    }
+                    catch (OperationCanceledException) when (token.IsCancellationRequested)
+                    {
+                        // All tracks committed the same frame. Keep the original boundary and finish this frame.
+                    }
+                    catch (Exception exception) when (exception is not OperationCanceledException)
+                    {
+                        Logger.Log($"地点动画边界复核失败，保留原识别区间: {exception.Message}", ExtLogLevel.Warning);
                     }
                 }
 
-                if (MarkerMatcher is { Finished: false } && (MarkerMatcher.IsTracking || MatchMarkerNow() ||
-                                                             (independentProbeDue && MarkerMatcher.Probe(matchFrame))))
-                {
-                    var markerIndex = MarkerMatcher.LastNotProcessedIndex();
-                    MarkerMatcher.Process(matchFrame, frameIndex, backcheckFrame, backcheckFrameIndex);
-                    if (MarkerMatcher.Set[markerIndex].Finished)
-                    {
-                        Callbacks.OnNewMarker(MarkerMatcher.Set[markerIndex]);
-                        _checkpoints.OnEventCompleted();
-                    }
-                }
+                frameDispatchFailed = false;
+                if (complete.Dialog != null) Callbacks.OnNewDialog(complete.Dialog);
+                if (complete.Banner != null) Callbacks.OnNewBanner(complete.Banner);
+                if (complete.Marker != null) Callbacks.OnNewMarker(complete.Marker);
+                if (complete.Dialog != null || complete.Banner != null || complete.Marker != null)
+                    _checkpoints.OnEventCompleted();
 
                 _performanceMetrics.Record(ProcessingStage.Match, Stopwatch.GetElapsedTime(matchingStart));
                 matchingStart = 0;
@@ -677,6 +677,12 @@ public class VideoProcessor : IDisposable
             catch (ChannelClosedException exception)
             {
                 throw new InvalidOperationException("视频预读任务异常结束", exception.InnerException ?? exception);
+            }
+            catch (Exception e) when (frameDispatchFailed && !Debugger.IsAttached)
+            {
+                StopReason = ProcessStopReason.UnexpectedError;
+                Callbacks.OnException(e);
+                break;
             }
             catch (Exception e)
             {
@@ -704,6 +710,8 @@ public class VideoProcessor : IDisposable
 
         // 循环正常退出代表所有匹配器均已完成。先确定终止状态，再发送最终进度，
         // 避免取消或失败任务被错误显示为 100%。
+        ParallelRecognitionFrames = parallelTracks.ParallelFrames;
+        AllTracksParallelRecognitionFrames = parallelTracks.AllTracksParallelFrames;
         reader.Dispose();
         preloader?.Dispose();
         if (StopReason == ProcessStopReason.None)
@@ -724,8 +732,9 @@ public class VideoProcessor : IDisposable
                 Callbacks.OnNewMarker(marker);
         }
 
-        var finalState = CaptureState();
-        _checkpoints.FinalizeProgress(finalState);
+        var finalState = frameDispatchFailed ? null : CaptureState();
+        if (finalState != null) _checkpoints.FinalizeProgress(finalState);
+        else _checkpoints.DrainAsync().GetAwaiter().GetResult();
 
         capture.Dispose();
         if (ReferenceEquals(Capture, capture))
@@ -740,7 +749,7 @@ public class VideoProcessor : IDisposable
             Logger.Log($"匹配诊断: {diagnostic.Matcher}[{diagnostic.TargetIndex}] " +
                        $"帧={diagnostic.FrameIndex}, {diagnostic.Reason}", ExtLogLevel.Warning);
 
-        _checkpoints.RecordHistory(finalState, ResultReport);
+        if (finalState != null) _checkpoints.RecordHistory(finalState, ResultReport);
 
         return;
 
@@ -804,7 +813,7 @@ public class VideoProcessor : IDisposable
     }
 
     [Conditional("DEBUG")]
-    private static void ApplyDebugConfig(VideoCapture capture, DialogTemplateMatcher dialogMatcher)
+    private static void ApplyDebugConfig(VideoCapture capture, DialogTemplateMatcher? dialogMatcher)
     {
         if (!Debugger.IsAttached) return;
 
@@ -813,7 +822,7 @@ public class VideoProcessor : IDisposable
 
         var targetString = Environment.GetEnvironmentVariable("DebugTargetString");
         var speakerString = Environment.GetEnvironmentVariable("DebugTargetSpeaker");
-        if (targetString != null)
+        if (targetString != null && dialogMatcher != null)
         {
             var debugEarlyTerminate = dialogMatcher.DebugSetFinishedUntilContains(targetString, speakerString);
             if (int.TryParse(Environment.GetEnvironmentVariable("DebugEarlyTermination"), out var etLength))

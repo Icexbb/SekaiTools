@@ -130,18 +130,24 @@ public class TemplateManager(
 
     private SKFont GetDbFont()
     {
-        _dbTypeface ??= SKTypeface.FromFile(
-            resourceProvider.GetVideoProcessResourcePath(DbFontBase));
-        if (_dbTypeface == null) throw new FileNotFoundException($"Font not found: {DbFontBase}");
-        return new SKFont(_dbTypeface, GetFontSize(0.95f));
+        lock (_matchLock)
+        {
+            _dbTypeface ??= SKTypeface.FromFile(
+                resourceProvider.GetVideoProcessResourcePath(DbFontBase));
+            if (_dbTypeface == null) throw new FileNotFoundException($"Font not found: {DbFontBase}");
+            return new SKFont(_dbTypeface, GetFontSize(0.95f));
+        }
     }
 
     private SKFont GetEbFont()
     {
-        _ebTypeface ??= SKTypeface.FromFile(
-            resourceProvider.GetVideoProcessResourcePath(EbFontBase));
-        if (_ebTypeface == null) throw new FileNotFoundException($"Font not found: {EbFontBase}");
-        return new SKFont(_ebTypeface, GetFontSize(0.95f));
+        lock (_matchLock)
+        {
+            _ebTypeface ??= SKTypeface.FromFile(
+                resourceProvider.GetVideoProcessResourcePath(EbFontBase));
+            if (_ebTypeface == null) throw new FileNotFoundException($"Font not found: {EbFontBase}");
+            return new SKFont(_ebTypeface, GetFontSize(0.95f));
+        }
     }
 
     private static Mat SkBitmapToMat(SKBitmap bitmap)

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace SekaiToolsCore.Process;
@@ -110,6 +111,8 @@ public class ProcessingState
     public ProcessStopReason StopReason { get; init; }
     public int FrameIndex { get; init; }
     public bool ContentFinished { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public JsonElement? ContentState { get; init; }
     public string VideoFilePath { get; init; } = "";
     public string ScriptFilePath { get; init; } = "";
     public string TranslateFilePath { get; init; } = "";

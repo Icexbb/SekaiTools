@@ -769,18 +769,21 @@ public class UnnamedDialogTests
         Assert.Equal(4, marker.Set[0].End().Index);
     }
 
-    [Fact]
-    public void IndependentProbesConfirmFullTextWithoutAdvancingMatchers()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void IndependentProbesConfirmFullTextAndResumeBothTracks(bool parallel)
     {
         Assert.True(IndependentEventProbe.IsDue(15, 30));
         Assert.False(IndependentEventProbe.IsDue(16, 30));
         using var fixture = new Fixture();
         var story = new Story(new GameScript(), new TranslationData(null));
         using var manager = new TemplateManager(fixture.Info.Resolution, fixture);
-        var bannerCache = new TemplateMatchCachePool();
-        var markerCache = new TemplateMatchCachePool();
-        using var banner = new BannerTemplateMatcher(fixture.Info, story, manager, bannerCache, fixture.Config);
-        using var marker = new MarkerTemplateMatcher(fixture.Info, story, manager, markerCache, fixture.Config);
+        var cache = new TemplateMatchCachePool();
+        cache.Metrics.Enabled = true;
+        using var banner = new BannerTemplateMatcher(fixture.Info, story, manager, cache, fixture.Config);
+        using var marker = new MarkerTemplateMatcher(fixture.Info, story, manager, cache, fixture.Config);
+        using var tracks = new ParallelTrackRecognition(banner, marker, parallel);
         banner.Set.Add(new BannerBaseFrameSet(new BannerStoryEvent("Title", 0), fixture.Info.Fps));
         marker.Set.Add(new MarkerBaseFrameSet(new MarkerStoryEvent("Place", 0), fixture.Info.Fps));
         using var image = new Mat(720, 1280, DepthType.Cv8U, 1);
@@ -804,20 +807,16 @@ public class UnnamedDialogTests
         Assert.True(marker.Probe(context));
         Assert.True(banner.Set[0].IsEmpty());
         Assert.True(marker.Set[0].IsEmpty());
-        bannerCache.SetFrameIndex(30);
-        markerCache.SetFrameIndex(30);
-        banner.Process(context, 30);
-        marker.Process(context, 30);
+        cache.SetFrameIndex(30);
+        tracks.Process(context, 30, null, -1, matchBannerNow: true, matchMarkerNow: true, probeDue: false);
         Assert.False(banner.Set[0].IsEmpty());
         Assert.False(marker.Set[0].IsEmpty());
         image.SetTo(new MCvScalar(12));
         context.Update(image);
         Assert.False(banner.Probe(context));
         Assert.False(marker.Probe(context));
-        bannerCache.SetFrameIndex(31);
-        markerCache.SetFrameIndex(31);
-        banner.Process(context, 31);
-        marker.Process(context, 31);
+        cache.SetFrameIndex(31);
+        tracks.Process(context, 31, null, -1, matchBannerNow: true, matchMarkerNow: true, probeDue: false);
         Assert.True(banner.IsTracking);
         Assert.True(marker.IsTracking);
         Assert.Equal(31, banner.SaveState().PendingLossFrame);
@@ -838,15 +837,14 @@ public class UnnamedDialogTests
         }
 
         context.Update(image);
-        bannerCache.SetFrameIndex(32);
-        markerCache.SetFrameIndex(32);
-        banner.Process(context, 32);
-        marker.Process(context, 32);
+        cache.SetFrameIndex(32);
+        tracks.Process(context, 32, null, -1, matchBannerNow: true, matchMarkerNow: true, probeDue: false);
         Assert.Null(banner.SaveState().PendingLossFrame);
         Assert.Null(marker.SaveState().PendingLossFrame);
         Assert.Equal(32, banner.Set[0].End().Index);
         Assert.Equal(31, marker.Set[0].End().Index);
         Assert.DoesNotContain(marker.Set[0].Frames, f => f.Index == 30);
+        Assert.Equal(parallel ? 3 : 0, tracks.ParallelFrames);
     }
 
     [Theory]

@@ -21,7 +21,7 @@ public class DialogTemplateMatcher(
 ) : MatcherStateMachine<DialogBaseFrameSet>(
     storyData.Dialogs().Select(d => new DialogBaseFrameSet(d, videoInfo.Fps)).ToList(),
     (int)Math.Ceiling(videoInfo.Fps.Fps() * 0.5)
-), IDisposable
+), IDialogRecognizer
 {
     private const int MaxLookaheadTargets = 3;
     private readonly CompletedFrameSnapshotCache<DialogBaseFrameSet, DialogFrameSetDto> _checkpointFrames = new();
@@ -777,6 +777,9 @@ public class DialogTemplateMatcher(
         return SaveState(false);
     }
 
+    DialogMatcherStateDto ITrackRecognizer<DialogBaseFrameSet, DialogMatcherStateDto>.SaveState(bool checkpoint) =>
+        SaveState(checkpoint);
+
     internal DialogMatcherStateDto SaveState(bool checkpoint)
     {
         if (!checkpoint) _checkpointFrames.Clear();
@@ -849,14 +852,7 @@ public class DialogTemplateMatcher(
 
         for (var i = 0; i < state.FrameSets.Count && i < Set.Count; i++)
         {
-            var src = state.FrameSets[i];
-            var dst = Set[i];
-            dst.Finished = src.Finished;
-            dst.SeparatorEnabled = src.UseSeparator;
-            dst.SetSeparator(src.SeparateFrame, src.SeparatorContentIndex);
-            dst.Frames.Clear();
-            foreach (var f in src.Frames)
-                dst.Frames.Add(new DialogFrameResult(f.Index, dst.Fps, new Point(f.X, f.Y)));
+            TimelineFrameSetState.Apply(Set[i], state.FrameSets[i]);
         }
 
         NextUnfinishedIndex();

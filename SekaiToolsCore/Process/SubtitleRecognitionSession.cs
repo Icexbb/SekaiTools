@@ -19,9 +19,10 @@ public sealed class SubtitleRecognitionSession(
     ITemplateResourceProvider resourceProvider,
     IProcessingStatePersistence persistence,
     IVideoCaptureFactory? captureFactory = null,
-    SubtitleGenerationProfile? generationProfile = null, IDialogTextEffect? textEffect = null) : IDisposable
+    SubtitleGenerationProfile? generationProfile = null, IDialogTextEffect? textEffect = null,
+    RecognitionProcessorProfile? recognitionProfile = null) : IDisposable
 {
-    public VideoProcessor Processor { get; } = new(config, callbacks, resourceProvider, persistence, captureFactory);
+    public VideoProcessor Processor { get; } = new(config, callbacks, resourceProvider, persistence, captureFactory, recognitionProfile);
 
     public void Start(string saveKey, ProcessingState? resumeState = null, Action? onRestored = null)
     {

@@ -14,6 +14,7 @@ public sealed record RecognitionPerformanceOptions
     public bool EnableFramePrefetch { get; init; } = true;
     public bool PrepareGrayFrames { get; init; }
     public bool CollectDetailedMetrics { get; init; }
+    public bool EnableParallelTrackRecognition { get; init; } = true;
 
     /// <summary>可选预读帧数上限；仍受性能模式及可用内存预算约束。</summary>
     public int? FrameBufferCapacity { get; init; }

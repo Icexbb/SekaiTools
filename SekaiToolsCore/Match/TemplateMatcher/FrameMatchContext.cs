@@ -18,19 +18,23 @@ public sealed class FrameMatchContext : IDisposable
     private readonly HashSet<ScaledRegion> _validRegions = [];
     private long _retainedRegionBytes;
 
-    public FrameMatchContext()
-    {
-        Gray = new Mat();
-    }
+    private Mat _gray = new();
+    private Mat? _borrowedGray;
 
-    public Mat Gray { get; private set; }
+    public Mat Gray => _borrowedGray ?? _gray;
+
+    internal void BorrowGray(FrameMatchContext? source)
+    {
+        _borrowedGray = source?.Gray;
+        _validRegions.Clear();
+    }
     public Size Size => Gray.Size;
     internal TemplateMatchingMetrics? Metrics { get; set; }
 
     public void Dispose()
     {
         ClearScaledRegions();
-        Gray.Dispose();
+        _gray.Dispose();
         _coarseResult.Dispose();
         _refinementResult.Dispose();
     }
@@ -93,7 +97,7 @@ public sealed class FrameMatchContext : IDisposable
         if (_retainedRegionBytes > 16L * 1024 * 1024) ClearScaledRegions();
         _validRegions.Clear();
         // Exchange owned Mat headers instead of copying full-frame pixels.
-        Gray = frame.TakeGray(Gray);
+        _gray = frame.TakeGray(_gray);
     }
 
     internal MatchResultLease RentMatchResult(Size image, Size template, bool refinement = false)

@@ -20,7 +20,7 @@ public class BannerTemplateMatcher(
 ) : MatcherStateMachine<BannerBaseFrameSet>(
     storyData.Banners().Select(d => new BannerBaseFrameSet(d, videoInfo.Fps)).ToList(),
     (int)Math.Ceiling(videoInfo.Fps.Fps() * 0.5)
-), IDisposable
+), IVisualTrackRecognizer<BannerBaseFrameSet, BannerMatcherStateDto>
 {
     private const int MaxLookaheadTargets = 3;
     private readonly CompletedFrameSnapshotCache<BannerBaseFrameSet, BannerFrameSetDto> _checkpointFrames = new();
@@ -29,6 +29,10 @@ public class BannerTemplateMatcher(
     private readonly AdaptiveSearchScheduler _searchScheduler = new();
     private readonly TrackingLossWindow _trackingLoss = new(videoInfo.Fps.Fps());
     private MatchStatus _status;
+    bool IVisualTrackRecognizer<BannerBaseFrameSet, BannerMatcherStateDto>.IsTracking => IsTracking;
+
+    bool IVisualTrackRecognizer<BannerBaseFrameSet, BannerMatcherStateDto>.Probe(FrameMatchContext frame) => Probe(frame);
+
     internal bool IsTracking => _status == MatchStatus.Matched;
 
     public void Dispose()
@@ -239,6 +243,9 @@ public class BannerTemplateMatcher(
         return SaveState(false);
     }
 
+    BannerMatcherStateDto ITrackRecognizer<BannerBaseFrameSet, BannerMatcherStateDto>.SaveState(bool checkpoint) =>
+        SaveState(checkpoint);
+
     internal BannerMatcherStateDto SaveState(bool checkpoint)
     {
         if (!checkpoint) _checkpointFrames.Clear();
@@ -279,17 +286,7 @@ public class BannerTemplateMatcher(
 
         for (var i = 0; i < state.FrameSets.Count && i < Set.Count; i++)
         {
-            var src = state.FrameSets[i];
-            var dst = Set[i];
-            dst.Finished = src.Finished;
-            if (src.Start >= 0 && src.End >= 0)
-            {
-                dst.RestoreUnrefinedTiming(src.Start, src.End);
-                if (src.HasRefinedTiming && src.TextStartOffset >= 0 && src.TextEndOffset >= 0 &&
-                    (long)src.TextStartOffset + src.TextEndOffset <= src.End - src.Start)
-                    dst.SetRefinedTiming(src.Start, src.End, src.Start + src.TextStartOffset,
-                        src.End - src.TextEndOffset);
-            }
+            TimelineFrameSetState.Apply(Set[i], state.FrameSets[i]);
         }
 
         NextUnfinishedIndex();

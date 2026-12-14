@@ -75,6 +75,8 @@ public sealed record ProcessingStateMetadata(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ConfigHash)
 {
     public string? CaptureIdentity { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? RecognitionIdentity { get; init; }
     public ScriptEventStructure[]? ScriptStructure { get; init; }
     public string? ScriptScenarioId { get; init; }
 
@@ -146,6 +148,9 @@ public static class ProcessingStateCompatibility
 
         if (saved.CaptureIdentity != currentMetadata.CaptureIdentity)
             return Incompatible("当前视频捕获模式与任务记录不一致");
+
+        if (!string.Equals(saved.RecognitionIdentity, currentMetadata.RecognitionIdentity, StringComparison.Ordinal))
+            return Incompatible("当前识别处理器与断点记录不一致");
 
         if (state.StopReason != ProcessStopReason.Completed && saved.VideoInfo != currentMetadata.VideoInfo)
             return Incompatible("当前解码得到的视频分辨率、帧数或帧率与断点记录不一致");

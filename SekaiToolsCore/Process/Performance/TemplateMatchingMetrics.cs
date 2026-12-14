@@ -69,10 +69,13 @@ public sealed class TemplateMatchingMetrics
     private readonly long[] _usageTicks = new long[8];
     private long _correlationCalls;
     public bool Enabled { get; set; }
-    internal TemplateMatchingState CurrentState { get; private set; }
-    internal TemplateMatchCachePool.MatchUsage CurrentUsage { get; private set; }
+    [ThreadStatic] private static TemplateMatchingState _currentState;
+    [ThreadStatic] private static TemplateMatchCachePool.MatchUsage _currentUsage;
 
-    // Scopes are confined to the sequential recognition consumer, never the decoder/preloader.
+    internal TemplateMatchingState CurrentState { get => _currentState; private set => _currentState = value; }
+    internal TemplateMatchCachePool.MatchUsage CurrentUsage { get => _currentUsage; private set => _currentUsage = value; }
+
+    // Match scopes are synchronous on each recognition worker.
     internal MeasurementScope Enter(TemplateMatchingState state, TemplateMatchCachePool.MatchUsage? usage = null)
     {
         if (!Enabled) return default;
