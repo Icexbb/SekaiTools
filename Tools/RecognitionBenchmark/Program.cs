@@ -22,6 +22,8 @@ var preview = args.Length > 3 && bool.Parse(args[3]);
 var mode = args.Length > 4 ? Enum.Parse<RecognitionPerformanceMode>(args[4]) : RecognitionPerformanceMode.Automatic;
 var prepareGray = args.Length > 5 && bool.Parse(args[5]);
 if (args.Length > 6 && args[6] != "default") CvInvoke.NumThreads = int.Parse(args[6]);
+var parallelOverride = Environment.GetEnvironmentVariable("SEKAITOOLS_BENCHMARK_PARALLEL_TRACKS");
+var parallelTracks = parallelOverride == null || bool.Parse(parallelOverride);
 var profile = args.Length <= 7 || bool.Parse(args[7]);
 var warmup = args.Length <= 8 || bool.Parse(args[8]);
 var capacity = args.Length > 9 && args[9] != "default" ? int.Parse(args[9]) : (int?)null;
@@ -101,6 +103,7 @@ for (var run = warmup ? 0 : 1; run <= runs; run++)
     typeof(RecognitionPerformanceOptions).GetProperty("CollectDetailedMetrics")?.SetValue(options, profile);
     typeof(RecognitionPerformanceOptions).GetProperty("FrameBufferCapacity")?.SetValue(options, capacity);
     typeof(RecognitionPerformanceOptions).GetProperty("UseContentPositionHints")?.SetValue(options, positionHints);
+    typeof(RecognitionPerformanceOptions).GetProperty("EnableParallelTrackRecognition")?.SetValue(options, parallelTracks);
     var config = new Config(video, Path.ChangeExtension(video, ".json"),
         Path.ChangeExtension(video, ".txt"), new StyleFontConfig(), new ExportStyleConfig(), new TypewriterSetting(),
         performanceOptions: options);
@@ -210,6 +213,10 @@ for (var run = warmup ? 0 : 1; run <= runs; run++)
         VideoFrames = processor.VideoInfo.FrameCount,
         FrameBufferCapacity = capacity,
         ContentPositionHints = positionHints,
+        ParallelTracksRequested = parallelTracks,
+        ParallelRecognitionFrames = typeof(VideoProcessor).GetProperty("ParallelRecognitionFrames")?.GetValue(processor),
+        AllTracksParallelRecognitionFrames = typeof(VideoProcessor)
+            .GetProperty("AllTracksParallelRecognitionFrames")?.GetValue(processor),
         HardwareDecode = hardwareDecode,
         NativeGrayCapture = grayCapture != null,
         NativePeriodicColorCapture = periodicColor,
