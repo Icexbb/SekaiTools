@@ -147,33 +147,48 @@ public partial class SubtitleTask : UserControl
         {
             var config = CreateConfig(state);
             _recognitionSession?.Dispose();
-            var captureFactory = GetCaptureFactoryForSettings(state, _settings);
-            var resources = ResourceManager.Instance;
-            var processor = await Task.Run(() =>
+            _recognitionSession = null;
+            _completedHistory = null;
+            ProcessingResultReport resultReport;
+            if (state.StopReason == ProcessStopReason.Completed)
             {
-                var session = new SubtitleRecognitionSession(config, new VideoProcessCallbacks
+                var history = await Task.Run(() => CompletedSubtitleHistory.Load(config, state));
+                _completedHistory = history;
+                foreach (var dialog in history.Result.Dialogs) LinePanel_AddDialogLine(dialog);
+                foreach (var banner in history.Result.Banners) LinePanel_AddBannerLine(banner);
+                foreach (var marker in history.Result.Markers) LinePanel_AddMarkerLine(marker);
+                resultReport = history.Result.Report;
+            }
+            else
+            {
+                var captureFactory = GetCaptureFactoryForSettings(state, _settings);
+                var resources = ResourceManager.Instance;
+                var processor = await Task.Run(() =>
                 {
-                    OnNewDialog = LinePanel_AddDialogLine,
-                    OnNewBanner = LinePanel_AddBannerLine,
-                    OnNewMarker = LinePanel_AddMarkerLine
-                }, resources, ProcessingStatePersistence.Instance, captureFactory);
-                _recognitionSession = session;
-                var restored = session.Processor;
-                restored.ApplyState(state);
-                restored.ReplayExportableCallbacks(
-                    LinePanel_AddDialogLine,
-                    LinePanel_AddBannerLine,
-                    LinePanel_AddMarkerLine);
-                return restored;
-            });
+                    var session = new SubtitleRecognitionSession(config, new VideoProcessCallbacks
+                    {
+                        OnNewDialog = LinePanel_AddDialogLine,
+                        OnNewBanner = LinePanel_AddBannerLine,
+                        OnNewMarker = LinePanel_AddMarkerLine
+                    }, resources, ProcessingStatePersistence.Instance, captureFactory);
+                    _recognitionSession = session;
+                    var restored = session.Processor;
+                    restored.ApplyState(state);
+                    restored.ReplayExportableCallbacks(
+                        LinePanel_AddDialogLine,
+                        LinePanel_AddBannerLine,
+                        LinePanel_AddMarkerLine);
+                    return restored;
+                });
+                resultReport = processor.ResultReport;
+            }
+
             await _resultQueue.FlushAsync();
             SetTimelineVideoDuration();
-
-            ViewModel.DialogTotal = processor.ContentLength.Dialog;
-            ViewModel.BannerTotal = processor.ContentLength.Banner;
-            ViewModel.MarkerTotal = processor.ContentLength.Marker;
+            ViewModel.DialogTotal = resultReport.TotalDialogs;
+            ViewModel.BannerTotal = resultReport.TotalBanners;
+            ViewModel.MarkerTotal = resultReport.TotalMarkers;
             ViewModel.HasNotStarted = false;
-            var resultReport = processor.ResultReport;
             ViewModel.HasExportableResult = resultReport.CanExport;
             var isPartial = resultReport.Outcome != ProcessingOutcome.Complete || !resultReport.CanExport;
             ViewModel.IsFinished = !isPartial;
@@ -244,6 +259,7 @@ public partial class SubtitleTask : UserControl
     private async Task ReleaseProcessorAsync()
     {
         _timingResult = null;
+        _completedHistory = null;
         var session = _recognitionSession;
         if (session == null) return;
         try
@@ -463,7 +479,7 @@ public partial class SubtitleTask : UserControl
 
     private void SetTimelineVideoDuration()
     {
-        var videoInfo = VideoProcessor?.VideoInfo ?? _timingResult?.Video;
+        var videoInfo = VideoProcessor?.VideoInfo ?? _completedHistory?.Video ?? _timingResult?.Video;
         if (!GeneralFunctionSwitch.EventTimeline || videoInfo == null)
             return;
         var fps = videoInfo.Fps.Fps();
@@ -529,6 +545,7 @@ public partial class SubtitleTask
     private CancellationTokenSource? TokenSource { get; } = new();
     private CancellationToken CancellationToken => TokenSource!.Token;
 
+    private CompletedSubtitleHistory? _completedHistory;
     private SubtitleRecognitionSession? _recognitionSession;
     private VideoProcessor? VideoProcessor => _recognitionSession?.Processor;
 
@@ -610,8 +627,10 @@ public partial class SubtitleTask
                 dialogs, _settings.GetStyleFontConfig(), exportStyleConfig, staffCredit);
         }
 
-        var session = _recognitionSession ?? throw new InvalidOperationException("没有可导出的识别任务");
-        var result = session.CollectResult();
+        var history = _completedHistory;
+        var session = _recognitionSession;
+        var result = history?.Result ?? session?.CollectResult()
+            ?? throw new InvalidOperationException("没有可导出的识别任务");
         if (!result.Report.CanExport)
             throw new InvalidOperationException("没有可导出的字幕事件");
 
@@ -622,7 +641,9 @@ public partial class SubtitleTask
             Banners = result.Banners.OrderBy(set => set.Data.EffectiveStoryIndex).ToList(),
             Markers = result.Markers.OrderBy(set => set.Data.EffectiveStoryIndex).ToList()
         };
-        return session.Export(ordered, exportStyleConfig, staffCredit);
+        return history != null
+            ? history.Export(ordered, ResourceManager.Instance, exportStyleConfig, staffCredit)
+            : session!.Export(ordered, exportStyleConfig, staffCredit);
     }
 
     private static void NormalizeDialogText(IEnumerable<DialogBaseFrameSet> dialogs)

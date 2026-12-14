@@ -151,6 +151,45 @@ public class ProcessingStateCompatibilityTests
         });
     }
 
+    [Fact]
+    public void CompletedHistoryRestoresEditableTrackWithoutOpeningVideoCapture()
+    {
+        WithInputs((config, metadata) =>
+        {
+            var state = new ProcessingState
+            {
+                StopReason = ProcessStopReason.Completed,
+                Metadata = metadata with { CaptureIdentity = "previous-capture-plugin" },
+                Dialog = new DialogMatcherStateDto
+                {
+                    // Recognition internals are unnecessary when restoring completed output.
+                    PendingResumeStatus = -1,
+                    FrameSets =
+                    [
+                        new DialogFrameSetDto
+                        {
+                            Finished = true,
+                            Frames = [new FrameResultDto(10, 120, 240), new FrameResultDto(11, 121, 240)]
+                        }
+                    ]
+                }
+            };
+
+            var history = CompletedSubtitleHistory.Load(config, state);
+            var dialog = Assert.Single(history.Result.Dialogs);
+            Assert.True(history.Result.Report.CanExport);
+            Assert.Equal(1000, history.Video.FrameCount);
+            Assert.Equal(10, dialog.StartIndex());
+            Assert.Equal(121, dialog.End().Point.X);
+            dialog.SetFrameRange(8, 13);
+            Assert.Equal(8, history.Result.Dialogs[0].StartIndex());
+
+            File.AppendAllText(config.VideoFilePath, "changed");
+            Assert.Contains("视频文件内容", Assert.Throws<InvalidDataException>(
+                () => CompletedSubtitleHistory.Load(config, state)).Message);
+        });
+    }
+
     private static ProcessingState CreateState(Config config, ProcessingStateMetadata metadata,
         ProcessStopReason stopReason = ProcessStopReason.Canceled)
     {

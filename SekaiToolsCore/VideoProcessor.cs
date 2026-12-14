@@ -259,7 +259,7 @@ public class VideoProcessor : IDisposable
         };
     }
 
-    private static string GetProgramVersion()
+    internal static string GetProgramVersion()
     {
         var assembly = Assembly.GetEntryAssembly() ?? typeof(VideoProcessor).Assembly;
         return assembly.GetCustomAttribute<AssemblyFileVersionAttribute>()?.Version

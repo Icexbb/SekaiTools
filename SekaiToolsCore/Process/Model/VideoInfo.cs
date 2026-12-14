@@ -12,6 +12,15 @@ public class VideoInfo
     public readonly string Path;
     public readonly Size Resolution;
 
+    internal VideoInfo(string path, VideoStateMetadata metadata)
+    {
+        Path = path;
+        Resolution = new Size(metadata.Width, metadata.Height);
+        FrameRatio = metadata.Height > 0 ? metadata.Width / (double)metadata.Height : 16.0 / 9.0;
+        Fps = new FrameRate(metadata.Fps);
+        FrameCount = metadata.FrameCount;
+    }
+
     public VideoInfo(string path)
     {
         if (!File.Exists(path)) throw new FileNotFoundException("File not found", path);
