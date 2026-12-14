@@ -1,3 +1,4 @@
+using SekaiToolsBase.SubStationAlpha;
 using SekaiToolsCore.Abstractions;
 using SekaiToolsCore.Process.Config;
 using SekaiToolsCore.Process.FrameSet;
@@ -17,7 +18,8 @@ public sealed class SubtitleRecognitionSession(
     VideoProcessCallbacks callbacks,
     ITemplateResourceProvider resourceProvider,
     IProcessingStatePersistence persistence,
-    IVideoCaptureFactory? captureFactory = null) : IDisposable
+    IVideoCaptureFactory? captureFactory = null,
+    SubtitleGenerationProfile? generationProfile = null, IDialogTextEffect? textEffect = null) : IDisposable
 {
     public VideoProcessor Processor { get; } = new(config, callbacks, resourceProvider, persistence, captureFactory);
 
@@ -44,6 +46,14 @@ public sealed class SubtitleRecognitionSession(
     public Task StopAsync() => Processor.StopProcessAsync();
 
     public void Dispose() => Processor.Dispose();
+
+    public Subtitle Export(SubtitleRecognitionResult result, ExportStyleConfig? options = null,
+        SubtitleStaffCredit? staffCredit = null)
+    {
+        return SubtitleExporter.Make(Processor.VideoInfo, config, resourceProvider,
+            Processor.CaptureExportInfo() with { ResultReport = result.Report },
+            result.Dialogs, result.Banners, result.Markers, options, staffCredit, textEffect, generationProfile);
+    }
 
     public SubtitleRecognitionResult CollectResult()
     {

@@ -490,23 +490,9 @@ public partial class SubtitleTask : UserControl
 
         try
         {
-            var subtitle = GenerateSubtitle(dialog.ViewModel.GetExportStyleConfig());
-
-            var staffText = BuildStaffLineText(dialog.ViewModel);
-            if (!string.IsNullOrWhiteSpace(staffText))
-            {
-                var startTime = "0:00:00.00";
-                var totalSec = dialog.ViewModel.StaffLineTime;
-                var h = (int)(totalSec / 3600);
-                var m = (int)(totalSec / 60) % 60;
-                var s = (int)totalSec % 60;
-                var cs = (int)((totalSec - (int)totalSec) * 100);
-                var endTime = $"{h}:{m:00}:{s:00}.{cs:00}";
-                var staffEvent = Event.Dialog(
-                    $"{{\\an{dialog.ViewModel.StaffLinePosition}}}{staffText}",
-                    startTime, endTime, "staff");
-                subtitle.Events.Insert(0, staffEvent);
-            }
+            var credit = new SubtitleStaffCredit(BuildStaffLineText(dialog.ViewModel),
+                dialog.ViewModel.StaffLineTime, dialog.ViewModel.StaffLinePosition);
+            var subtitle = GenerateSubtitle(dialog.ViewModel.GetExportStyleConfig(), credit);
 
             if (!await ExportOverwriteConfirmation.ConfirmAsync(dialogService, dialog.ViewModel, token))
                 return;
@@ -613,14 +599,15 @@ public partial class SubtitleTask
         }
     }
 
-    private SekaiToolsBase.SubStationAlpha.Subtitle GenerateSubtitle(ExportStyleConfig exportStyleConfig)
+    private SekaiToolsBase.SubStationAlpha.Subtitle GenerateSubtitle(ExportStyleConfig exportStyleConfig,
+        SubtitleStaffCredit staffCredit)
     {
         if (ViewModel.IsTimingOnly && _timingResult != null)
         {
             var dialogs = _timingResult.Dialogs.OrderBy(set => set.Data.EffectiveStoryIndex).ToList();
             NormalizeDialogText(dialogs);
             return TimingSubtitleExporter.Make(_timingResult.Video.Resolution, ViewModel.VideoFilePath,
-                dialogs, _settings.GetStyleFontConfig(), exportStyleConfig);
+                dialogs, _settings.GetStyleFontConfig(), exportStyleConfig, staffCredit);
         }
 
         var session = _recognitionSession ?? throw new InvalidOperationException("没有可导出的识别任务");
@@ -629,10 +616,13 @@ public partial class SubtitleTask
             throw new InvalidOperationException("没有可导出的字幕事件");
 
         NormalizeDialogText(result.Dialogs);
-        return session.Processor.GenerateSubtitle(
-            result.Banners.OrderBy(set => set.Data.EffectiveStoryIndex).ToList(),
-            result.Dialogs.OrderBy(set => set.Data.EffectiveStoryIndex).ToList(),
-            result.Markers.OrderBy(set => set.Data.EffectiveStoryIndex).ToList(), exportStyleConfig);
+        var ordered = result with
+        {
+            Dialogs = result.Dialogs.OrderBy(set => set.Data.EffectiveStoryIndex).ToList(),
+            Banners = result.Banners.OrderBy(set => set.Data.EffectiveStoryIndex).ToList(),
+            Markers = result.Markers.OrderBy(set => set.Data.EffectiveStoryIndex).ToList()
+        };
+        return session.Export(ordered, exportStyleConfig, staffCredit);
     }
 
     private static void NormalizeDialogText(IEnumerable<DialogBaseFrameSet> dialogs)

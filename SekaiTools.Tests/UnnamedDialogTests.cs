@@ -1107,6 +1107,125 @@ public class UnnamedDialogTests
         }
     }
 
+    [Fact]
+    public void StandaloneBannerExportIncludesSharedStylesAndKeepsDocumentEvents()
+    {
+        using var fixture = new Fixture();
+        var banner = new BannerBaseFrameSet(new BannerStoryEvent("Location", 0), fixture.Info.Fps);
+        banner.SetFrameRange(20, 80);
+        var info = new SubtitleExportInfo("test", "1", "done", "video", "script", "translation");
+        var subtitle = SubtitleExporter.Make(fixture.Info, fixture.Config, fixture, info,
+            [], [banner], [], new ExportStyleConfig { ExportScreenComment = false },
+            new SubtitleStaffCredit("credits", 1.5, 1)).ToString();
+
+        Assert.Contains("Style: Screen,", subtitle);
+        Assert.Contains("Style: staff,", subtitle);
+        Assert.Contains("Style: BannerText,", subtitle);
+        Assert.DoesNotContain("Style: Line1,", subtitle);
+
+        var events = subtitle.Split('\n')
+            .Where(line => line.StartsWith("Dialogue:") || line.StartsWith("Comment:")).ToArray();
+        Assert.Contains(",staff,", events[0]);
+        Assert.Contains("credits", events[0]);
+        Assert.Contains("程序：test", events[1]);
+        Assert.Equal(3, events.Count(line => line.StartsWith("Comment:")));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void StandaloneExportUsesRegisteredTrackAndChecksStyleReferences(bool declareStyle)
+    {
+        using var fixture = new Fixture();
+        var banner = new BannerBaseFrameSet(new BannerStoryEvent("Location", 0), fixture.Info.Fps);
+        banner.SetFrameRange(20, 80);
+        var info = new SubtitleExportInfo("test", "1", "done", "video", "script", "translation");
+        var profile = new SubtitleGenerationProfile(Banner: new TestBannerGenerator(declareStyle),
+            Document: new TestDocumentGenerator());
+        string Export() => SubtitleExporter.Make(fixture.Info, fixture.Config, fixture, info,
+            [], [banner], [], profile: profile).ToString();
+
+        if (!declareStyle)
+        {
+            Assert.Contains("CustomBanner", Assert.Throws<InvalidOperationException>(() => Export()).Message);
+            return;
+        }
+
+        var subtitle = Export();
+        Assert.Contains("Style: CustomBanner,", subtitle);
+        Assert.Contains("custom banner", subtitle);
+        Assert.Contains("custom document", subtitle);
+        Assert.DoesNotContain("Style: BannerText,", subtitle);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void StandaloneExportAppliesRegisteredEffectToStableAndTrackedDialogue(bool shake)
+    {
+        using var fixture = new Fixture();
+        var data = new DialogStoryEvent(0, "Hello", 0, "", false, shake);
+        var dialog = new DialogBaseFrameSet(data, fixture.Info.Fps);
+        dialog.Frames.Add(new DialogFrameResult(10, fixture.Info.Fps, new Point(150, 500)));
+        dialog.Frames.Add(new DialogFrameResult(11, fixture.Info.Fps, new Point(152, 502)));
+        var effect = new TestDialogEffect();
+        var info = new SubtitleExportInfo("test", "1", "done", "", "", "");
+        var options = new ExportStyleConfig();
+        var baseline = SubtitleExporter.Make(fixture.Info, fixture.Config, fixture, info, [dialog], [], [], options);
+        var replaced = SubtitleExporter.Make(fixture.Info, fixture.Config, fixture, info, [dialog], [], [], options,
+            textEffect: effect);
+        var events = replaced.Events.ToString();
+        Assert.Contains(shake ? "sample:0:Hello" : "whole:Hello", events);
+        Assert.DoesNotContain("sample:0:Hello", baseline.Events.ToString());
+        Assert.DoesNotContain("whole:Hello", baseline.Events.ToString());
+        Assert.Equal(shake ? 2 : 0, effect.Samples.Count);
+        if (shake)
+        {
+            Assert.Equal(0, effect.Samples[0]);
+            Assert.InRange(effect.Samples[1], 1, 1000);
+        }
+    }
+
+    private sealed class TestDialogEffect : IDialogTextEffect
+    {
+        public int CharacterTime => 0;
+        public List<int> Samples { get; } = [];
+        public string Render(string body) => $"whole:{body}";
+
+        public string RenderAt(string body, int elapsedMilliseconds)
+        {
+            Samples.Add(elapsedMilliseconds);
+            return $"sample:{elapsedMilliseconds}:{body}";
+        }
+    }
+
+    private sealed class TestDocumentGenerator : ISubtitleDocumentGenerator
+    {
+        public SubtitleDocumentOutput Generate(VideoInfo video, StyleFontConfig fonts,
+            SubtitleExportInfo info, SubtitleStaffCredit? staffCredit)
+        {
+            var result = new SubtitleDocumentContent().Generate(video, fonts, info, staffCredit);
+            return result with
+            {
+                Events = [.. result.Events, SekaiToolsBase.SubStationAlpha.Event.Comment("custom document",
+                    "0:00:00.00", "0:00:00.00", "Screen")]
+            };
+        }
+    }
+
+    private sealed class TestBannerGenerator(bool declareStyle) : ISubtitleTrackGenerator<BannerBaseFrameSet>
+    {
+        public SubtitleTrackOutput Generate(IReadOnlyList<BannerBaseFrameSet> track, VideoInfo video,
+            StyleFontConfig fonts, ExportStyleConfig options)
+        {
+            var banner = Assert.Single(track);
+            return new SubtitleTrackOutput(
+                declareStyle ? [new SekaiToolsBase.SubStationAlpha.Style("CustomBanner", "Arial", 20)] : [],
+                [SekaiToolsBase.SubStationAlpha.Event.Dialog("custom banner", banner.StartTime(),
+                    banner.EndTime(), "CustomBanner")]);
+        }
+    }
+
     private sealed class Fixture : ITemplateResourceProvider, IDisposable
     {
         private readonly string _font = Path.GetTempFileName();

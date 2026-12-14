@@ -68,7 +68,7 @@ public static class SubtitleService
         foreach (var set in result.Banners) Add(set, "Banner", set.Data.Index, set.Data.FinalContent);
         foreach (var set in result.Markers) Add(set, "Marker", set.Data.Index, set.Data.FinalContent);
         Protocol.AtomicWrite(args.Output,
-            processor.GenerateSubtitle(result.Banners, result.Dialogs, result.Markers).ToString());
+            session.Export(result).ToString());
         return new
         {
             canceled = false,

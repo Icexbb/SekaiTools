@@ -64,6 +64,7 @@ public class VideoProcessor : IDisposable
     private readonly IVideoCaptureSession? _captureSession;
     private readonly Config _config;
     private readonly ProcessingPerformanceMetrics _performanceMetrics = new();
+    private readonly ITemplateResourceProvider _resourceProvider;
     private readonly ProcessingCheckpointSession _checkpoints;
     private readonly string _scriptPath;
     private readonly ProcessingStateMetadata _stateMetadata;
@@ -103,6 +104,7 @@ public class VideoProcessor : IDisposable
         IVideoCaptureFactory? captureFactory)
     {
         _config = config;
+        _resourceProvider = resourceProvider;
         _checkpoints = new ProcessingCheckpointSession(persistence, () => CaptureState(true));
         _videoPath = config.VideoFilePath;
         _scriptPath = config.ScriptFilePath;
@@ -219,24 +221,18 @@ public class VideoProcessor : IDisposable
     public Subtitle GenerateSubtitle(List<BannerBaseFrameSet> bannerFrameSets, List<DialogBaseFrameSet> dialogFrameSets,
         List<MarkerBaseFrameSet> markerFrameSets, ExportStyleConfig? exportStyleConfig = null)
     {
-        if (Creator == null) throw new NullReferenceException();
-        var exportableDialogs = dialogFrameSets.Where(item => !item.IsEmpty()).ToList();
-        var exportableBanners = bannerFrameSets.Where(item => !item.IsEmpty()).ToList();
-        var exportableMarkers = markerFrameSets.Where(item => !item.IsEmpty()).ToList();
-        if (exportableDialogs.Count + exportableBanners.Count + exportableMarkers.Count == 0)
-            throw new InvalidOperationException("没有可导出的识别结果");
-
-        var maker = Creator.SubtitleMaker();
-        var exportInfo = new SubtitleExportInfo(
-            "SekaiTools 自动轴机",
-            GetProgramVersion(),
-            GetTaskStatus(),
-            Path.GetFileName(_videoPath),
-            Path.GetFileName(_scriptPath),
-            Path.GetFileName(_translatePath),
-            ResultReport);
-        return maker.Make(exportableDialogs, exportableBanners, exportableMarkers, exportInfo, exportStyleConfig);
+        return SubtitleExporter.Make(VideoInfo, _config, _resourceProvider, CaptureExportInfo(),
+            dialogFrameSets, bannerFrameSets, markerFrameSets, exportStyleConfig);
     }
+
+    internal SubtitleExportInfo CaptureExportInfo() => new(
+        "SekaiTools 自动轴机",
+        GetProgramVersion(),
+        GetTaskStatus(),
+        Path.GetFileName(_videoPath),
+        Path.GetFileName(_scriptPath),
+        Path.GetFileName(_translatePath),
+        ResultReport);
 
     private string GetTaskStatus()
     {

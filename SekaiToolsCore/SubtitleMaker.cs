@@ -1,5 +1,4 @@
 using System.Drawing;
-using System.Text;
 using SekaiToolsBase;
 using SekaiToolsBase.Story.StoryEvent;
 using SekaiToolsBase.SubStationAlpha;
@@ -16,47 +15,70 @@ using SubtitleEvent = SekaiToolsBase.SubStationAlpha.Event;
 
 namespace SekaiToolsCore;
 
-public class SubtitleMaker(VideoInfo videoInfo, TemplateManager templateManager, Config config)
+public class SubtitleMaker(VideoInfo videoInfo, TemplateManager templateManager, Config config,
+    IDialogTextEffect? textEffect = null, SubtitleGenerationProfile? profile = null)
 {
     private readonly List<Style> _styles = [];
 
     private Point _nameTagPosition = new(0, 0);
     private ExportStyleConfig _outputOptions;
     private StyleFontConfig StyleFontConfig { get; } = config.StyleFontConfig;
-    private TypewriterSetting TypewriterSetting { get; } = config.TyperSetting;
+    private IDialogTextEffect TextEffect { get; } = textEffect ?? new TypewriterEffect(config.TyperSetting);
 
     public Subtitle Make(
         List<DialogBaseFrameSet> dialogList,
         List<BannerBaseFrameSet> bannerList,
         List<MarkerBaseFrameSet> markerList,
-        SubtitleExportInfo exportInfo, ExportStyleConfig? exportStyleConfig = null)
+        SubtitleExportInfo exportInfo, ExportStyleConfig? exportStyleConfig = null,
+        SubtitleStaffCredit? staffCredit = null)
     {
         Logger.Log($"开始生成字幕: 对话={dialogList.Count}, 横幅={bannerList.Count}, 标记={markerList.Count}");
+        _styles.Clear();
+        _nameTagPosition = Point.Empty;
         var events = new List<SubtitleEvent>();
+        var document = (profile?.Document ?? new SubtitleDocumentContent())
+            .Generate(videoInfo, StyleFontConfig, exportInfo, staffCredit);
         _outputOptions = exportStyleConfig ?? config.ExportStyleConfig;
 
         if (dialogList.Count != 0)
         {
-            // 优先使用未抖动的真实名字栏；无名台词的正文匹配仅用于时序和相对位移。
-            var namedReferences = dialogList.Where(set =>
-                !set.IsEmpty() && !string.IsNullOrWhiteSpace(set.Data.CharacterOriginal)).ToList();
-            var layoutReference = namedReferences.FirstOrDefault(set => !set.IsJitter)
-                                  ?? namedReferences.FirstOrDefault() ?? dialogList[0];
-            _nameTagPosition = layoutReference.Start().Point;
-            _styles.AddRange(MakeDialogStyles());
-            events.AddRange(MakeDialogEvents(dialogList));
+            if (profile?.Dialog is { } dialogGenerator)
+                AddTrack(dialogGenerator.Generate(dialogList, videoInfo, StyleFontConfig, _outputOptions));
+            else
+            {
+                // 优先使用未抖动的真实名字栏；无名台词的正文匹配仅用于时序和相对位移。
+                var namedReferences = dialogList.Where(set =>
+                    !set.IsEmpty() && !string.IsNullOrWhiteSpace(set.Data.CharacterOriginal)).ToList();
+                var layoutReference = namedReferences.FirstOrDefault(set => !set.IsJitter)
+                                      ?? namedReferences.FirstOrDefault() ?? dialogList[0];
+                _nameTagPosition = layoutReference.Start().Point;
+                _styles.AddRange(MakeDialogStyles());
+                events.AddRange(MakeDialogEvents(dialogList));
+            }
         }
+
+        _styles.AddRange(document.Styles);
 
         if (bannerList.Count != 0)
         {
-            _styles.AddRange(MakeBannerStyles());
-            events.AddRange(MakeBannerEvents(bannerList));
+            if (profile?.Banner is { } bannerGenerator)
+                AddTrack(bannerGenerator.Generate(bannerList, videoInfo, StyleFontConfig, _outputOptions));
+            else
+            {
+                _styles.AddRange(MakeBannerStyles());
+                events.AddRange(MakeBannerEvents(bannerList));
+            }
         }
 
         if (markerList.Count != 0)
         {
-            _styles.AddRange(MakeMarkerStyles());
-            events.AddRange(MakeMarkerEvents(markerList));
+            if (profile?.Marker is { } markerGenerator)
+                AddTrack(markerGenerator.Generate(markerList, videoInfo, StyleFontConfig, _outputOptions));
+            else
+            {
+                _styles.AddRange(MakeMarkerStyles());
+                events.AddRange(MakeMarkerEvents(markerList));
+            }
         }
 
         var outputOptions = exportStyleConfig ?? config.ExportStyleConfig;
@@ -69,15 +91,31 @@ public class SubtitleMaker(VideoInfo videoInfo, TemplateManager templateManager,
         if (!outputOptions.ExportMarkerText) events.RemoveAll(e => e.Style == "MarkerText");
         if (!outputOptions.ExportScreenComment) events.RemoveAll(e => e.Style == "Screen");
 
-        events.InsertRange(0, exportInfo.MakeComments());
+        events.InsertRange(0, document.Events);
+        if (profile != null)
+        {
+            var definedStyles = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var style in _styles)
+                if (!definedStyles.Add(style.Name))
+                    throw new InvalidOperationException($"字幕样式重复：{style.Name}");
+            foreach (var subtitleEvent in events)
+                if (!definedStyles.Contains(subtitleEvent.Style))
+                    throw new InvalidOperationException($"字幕事件引用了未定义样式：{subtitleEvent.Style}");
+        }
         Logger.Log($"字幕生成完成: 样式={_styles.Count}, 事件={events.Count}");
 
         return new Subtitle(
-            new ScriptInfo(videoInfo.Resolution.Width, videoInfo.Resolution.Height),
-            new Garbage(Path.GetFileName(videoInfo.Path), Path.GetFileName(videoInfo.Path)),
+            document.ScriptInfo,
+            document.Garbage,
             new Styles(_styles.ToArray()),
             new Events(events.ToArray())
         );
+
+        void AddTrack(SubtitleTrackOutput output)
+        {
+            _styles.AddRange(output.Styles);
+            events.AddRange(output.Events);
+        }
     }
 
     #region Dialog
@@ -95,93 +133,9 @@ public class SubtitleMaker(VideoInfo videoInfo, TemplateManager templateManager,
             : point;
     }
 
-    private static Queue<char> FormatDialogBodyArr(string body)
-    {
-        var bodyCopy = body
-            .Replace("…", "...")
-            .Replace("... ...", "......")
-            .Replace("\\N", "\n").Replace("\\n", "\n");
-        var lineCount = bodyCopy.Count(t => t == '\n');
-        if (lineCount == 2) bodyCopy = bodyCopy.Replace("\n", "");
-        var queue = new Queue<char>();
-        foreach (var c in bodyCopy) queue.Enqueue(c);
-        return queue;
-    }
-
-    private string MakeDialogTypewriter(string body)
-    {
-        var queue = FormatDialogBodyArr(body);
-        var fadeTime = TypewriterSetting.FadeTime;
-        var charTime = TypewriterSetting.CharTime;
-        if (queue.Count == 0) return string.Empty;
-        if (fadeTime <= 0 && charTime <= 0)
-            return string.Join("", queue);
-
-        var sb = new StringBuilder();
-        sb.Append(queue.Dequeue());
-
-        var nextStart = 0;
-        foreach (var s in queue)
-        {
-            var ft = fadeTime / (char.IsAscii(s) ? 2 : 1);
-            var ct = charTime / (char.IsAscii(s) ? 2 : 1);
-
-            var start = nextStart + (s == '\n' ? 300 : 0);
-            var alphaTag = $@"{{\alphaFF\t({start},{start + ft},1,\alpha0)}}";
-            sb.Append(alphaTag);
-            sb.Append(s == '\n' ? "\\N" : s);
-            nextStart = start + ct;
-        }
-
-        return sb.ToString();
-    }
-
-    private string MakeDialogTypewriter(string body, int frameCount)
-    {
-        var queue = FormatDialogBodyArr(body);
-        var fadeTime = TypewriterSetting.FadeTime;
-        var charTime = TypewriterSetting.CharTime;
-        if (queue.Count == 0) return string.Empty;
-        if (fadeTime <= 0 && charTime <= 0)
-            return string.Join("", queue);
-
-        var nowTime = (int)(1000 / videoInfo.Fps.Fps() * frameCount);
-        var charTimeEnd = 0;
-        var sb = new StringBuilder();
-        sb.Append(queue.Dequeue());
-        while (queue.Count != 0)
-        {
-            var s = queue.Dequeue();
-            var ft = fadeTime / (char.IsAscii(s) ? 2 : 1);
-            var ct = charTime / (char.IsAscii(s) ? 2 : 1);
-
-            charTimeEnd += ct;
-            charTimeEnd += s == '\n' ? 300 : 0;
-
-            int alphaPercent;
-            if (nowTime <= charTimeEnd - ft)
-                alphaPercent = 100;
-            else if (nowTime < charTimeEnd && ft > 0)
-                alphaPercent = (charTimeEnd - nowTime) * 100 / ft;
-            else
-                alphaPercent = 0;
-
-            var alphaTag = $@"{{\alpha{Convert.ToString((int)(255 * alphaPercent / 100.0), 16).ToUpper()}}}";
-            if (alphaPercent != 0) sb.Append(alphaTag);
-            sb.Append(s == '\n' ? "\\N" : s);
-            if (alphaPercent == 100) break;
-        }
-
-        foreach (var s in queue) sb.Append(s == '\n' ? "\\N" : s);
-
-        return sb.ToString();
-    }
-
     private List<Style> MakeDialogStyles()
     {
-        var fontsize = (int)((videoInfo.FrameRatio > 16.0 / 9
-            ? videoInfo.Resolution.Height * 0.043
-            : videoInfo.Resolution.Width * 0.024) * (70 / 61D));
+        var fontsize = SubtitleDocumentContent.GetDialogFontSize(videoInfo.Resolution);
 
         var outlineSize = (int)Math.Ceiling(fontsize / 15.0);
         var marginV = _nameTagPosition.Y + (int)(fontsize * 2.3);
@@ -211,16 +165,7 @@ public class SubtitleMaker(VideoInfo videoInfo, TemplateManager templateManager,
 
             new("Character", StyleFontConfig.DialogFontFamily, charaFontsize,
                 white, outlineColour: outlineColor,
-                outline: charaOutlineSize, shadow: 0, alignment: 7),
-
-            new("Screen", StyleFontConfig.DialogFontFamily, charaFontsize,
-                white, outlineColour: outlineColor,
-                outline: outlineSize, shadow: 0, alignment: 7),
-
-
-            new("staff", StyleFontConfig.DialogFontFamily, (int)(charaFontsize * 1.5),
-                outlineColor, outlineColour: white,
-                outline: outlineSize, shadow: outlineSize, alignment: 1)
+                outline: charaOutlineSize, shadow: 0, alignment: 7)
         };
 
         return result;
@@ -236,7 +181,7 @@ public class SubtitleMaker(VideoInfo videoInfo, TemplateManager templateManager,
             dialogIndex++;
             var dialogEvents = new List<SubtitleEvent>();
             var dialogMarker = $"-----  {dialogIndex:000}  -----";
-            var timingIssues = DialogTimingCheck.GetIssues(set, TypewriterSetting.CharTime);
+            var timingIssues = DialogTimingCheck.GetIssues(set, TextEffect.CharacterTime);
             var eventTimingWarning = set.SeparatorEnabled || timingIssues.Count == 0
                 ? string.Empty
                 : $"  [问题：{timingIssues[0].Warning}，请手动排查]";
@@ -334,7 +279,7 @@ public class SubtitleMaker(VideoInfo videoInfo, TemplateManager templateManager,
             var startTime = dialogBaseFrameSet.StartTime();
             var endTime = dialogBaseFrameSet.EndTime();
 
-            var body = MakeDialogTypewriter(content);
+            var body = TextEffect.Render(content);
 
             var dialogItem = SubtitleEvent.Dialog(body, startTime, endTime, styleName);
 
@@ -358,8 +303,7 @@ public class SubtitleMaker(VideoInfo videoInfo, TemplateManager templateManager,
             var originLineCount = dialogBaseFrameSet.Data.BodyOriginal.Split("\n").Length;
 
             var styleName = "Line" + originLineCount;
-            var styles = MakeDialogStyles();
-            var style = styles.Find(s => s.Name == styleName) ?? styles[0];
+            var style = _styles.Find(s => s.Name == styleName) ?? _styles[0];
 
             var constPosition = dialogBaseFrameSet.Start().Point;
             var lastPosition = new Point(0, 0);
@@ -372,7 +316,8 @@ public class SubtitleMaker(VideoInfo videoInfo, TemplateManager templateManager,
                 x += frame.Point.X - constPosition.X;
                 y += frame.Point.Y - constPosition.Y;
                 var body = @$"{{\pos({x},{y})}}"
-                           + MakeDialogTypewriter(content, frame.Index - dialogBaseFrameSet.StartIndex());
+                           + TextEffect.RenderAt(content,
+                               (int)(1000 / videoInfo.Fps.Fps() * (frame.Index - dialogBaseFrameSet.StartIndex())));
 
                 if (dialogEvents.Count > 0 && lastPosition.X == x && lastPosition.Y == y &&
                     body == dialogEvents[^1].Text)
@@ -488,9 +433,7 @@ public class SubtitleMaker(VideoInfo videoInfo, TemplateManager templateManager,
     private List<Style> MakeBannerStyles()
     {
         var result = new List<Style>();
-        var fontsize = (int)((videoInfo.FrameRatio > 16.0 / 9
-            ? videoInfo.Resolution.Height * 0.043
-            : videoInfo.Resolution.Width * 0.024) * (70 / 61D));
+        var fontsize = SubtitleDocumentContent.GetDialogFontSize(videoInfo.Resolution);
 
 
         var whiteColor = new AlphaColor(0, 255, 255, 255);
@@ -575,9 +518,7 @@ public class SubtitleMaker(VideoInfo videoInfo, TemplateManager templateManager,
     private List<Style> MakeMarkerStyles()
     {
         var result = new List<Style>();
-        var fontsize = (int)((videoInfo.FrameRatio > 16.0 / 9
-            ? videoInfo.Resolution.Height * 0.043
-            : videoInfo.Resolution.Width * 0.024) * (70 / 61D));
+        var fontsize = SubtitleDocumentContent.GetDialogFontSize(videoInfo.Resolution);
 
         var whiteColor = new AlphaColor(0, 255, 255, 255);
         var outlineColor = new AlphaColor(30, 95, 92, 123);
