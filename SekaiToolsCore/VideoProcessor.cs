@@ -522,7 +522,7 @@ public class VideoProcessor : IDisposable
             BufferedVideoReader.AvailableMemoryBytes());
         using var reader =
             new BufferedVideoReader(capture, capacity, token, _config.PerformanceOptions.PrepareGrayFrames);
-        using var preloader = capacity > 0 && _config.PerformanceOptions.Mode != RecognitionPerformanceMode.MemorySaving
+        using var preloader = capacity > 0
             ? Creator.CreatePreloader(token)
             : null;
         preloader?.Request(DialogMatcher.LastNotProcessedIndex(), BannerMatcher.LastNotProcessedIndex(),
@@ -530,8 +530,7 @@ public class VideoProcessor : IDisposable
         Logger.Log($"识别性能模式: {_config.PerformanceOptions.Mode}, 帧缓冲容量={capacity}");
 
         using var parallelTracks = new ParallelTrackRecognition(BannerMatcher, MarkerMatcher,
-            _config.PerformanceOptions.EnableParallelTrackRecognition &&
-            _config.PerformanceOptions.Mode != RecognitionPerformanceMode.MemorySaving && !Debugger.IsAttached);
+            _config.PerformanceOptions.EnableParallelTrackRecognition && !Debugger.IsAttached);
         var frameDispatchFailed = false;
         var avgDuration = 0d;
         var frameIndex = _processedFrameIndex;

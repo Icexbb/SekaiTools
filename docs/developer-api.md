@@ -23,7 +23,7 @@
 
 | 识别设置 | 取值 |
 | --- | --- |
-| RecognitionPerformanceMode | 0～2，与设置页模式选项顺序一致 |
+| RecognitionPerformanceMode | 1 为自动，2 为高性能；旧设置中的 0 读取为自动 |
 | RecognitionMemoryBudgetMiB | 128～4096，整数 |
 | RecognitionFrameBufferChoice | 0 自动、1 四帧、2 八帧、3 十六帧 |
 | RecognitionPrepareGray | 布尔值；开启时关闭周期彩色，与设置页一致 |

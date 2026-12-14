@@ -176,10 +176,10 @@
         "property": "RecognitionPerformanceMode",
         "width": 160.0,
         "options": [
-          "节省内存",
           "自动",
           "高性能"
-        ]
+        ],
+        "optionValues": [1, 2]
       }
     ],
     "category": "轴机"

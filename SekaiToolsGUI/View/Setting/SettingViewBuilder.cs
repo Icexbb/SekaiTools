@@ -128,8 +128,15 @@ public sealed class SettingViewBuilder(
         {
             case "choice":
                 var combo = new ComboBox();
-                foreach (var option in field.Options) combo.Items.Add(new ComboBoxItem { Content = option });
-                combo.SetBinding(Selector.SelectedIndexProperty, Value(field.Property));
+                for (var index = 0; index < field.Options.Length; index++)
+                    combo.Items.Add(new ComboBoxItem { Content = field.Options[index], Tag = field.OptionValues?[index] });
+                if (field.OptionValues != null)
+                {
+                    combo.SelectedValuePath = nameof(ComboBoxItem.Tag);
+                    combo.SetBinding(Selector.SelectedValueProperty, Value(field.Property));
+                }
+                else
+                    combo.SetBinding(Selector.SelectedIndexProperty, Value(field.Property));
                 input = editor = combo;
                 break;
             case "number":

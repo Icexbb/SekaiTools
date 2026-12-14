@@ -177,7 +177,7 @@ public sealed class DeveloperModeService : IDisposable
             }
             var range = item.Name switch
             {
-                nameof(settings.RecognitionPerformanceMode) => (0, 2),
+                nameof(settings.RecognitionPerformanceMode) => (1, 2),
                 nameof(settings.RecognitionMemoryBudgetMiB) => (128, 4096),
                 nameof(settings.RecognitionFrameBufferChoice) => (0, 3),
                 _ => throw new ArgumentException($"不支持修改：{item.Name}")

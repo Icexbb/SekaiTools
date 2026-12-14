@@ -58,8 +58,10 @@ public partial class SettingPageModel : ViewModelBase
 
     public int RecognitionPerformanceMode
     {
-        get => GetProperty(1);
-        set => SetProperty(Math.Clamp(value, 0, 2));
+        get => GetProperty((int)SekaiToolsCore.Process.Config.RecognitionPerformanceMode.Automatic);
+        set => SetProperty(value == (int)SekaiToolsCore.Process.Config.RecognitionPerformanceMode.HighPerformance
+            ? value
+            : (int)SekaiToolsCore.Process.Config.RecognitionPerformanceMode.Automatic);
     }
 
     public int RecognitionMemoryBudgetMiB

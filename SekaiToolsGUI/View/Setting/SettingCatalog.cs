@@ -32,6 +32,7 @@ public sealed class SettingField
     public string Kind { get; init; } = "";
     public string Label { get; init; } = "";
     public string[] Options { get; init; } = [];
+    public int[]? OptionValues { get; init; }
     public double Width { get; init; } = double.NaN;
     public double Minimum { get; init; } = 0;
     public double Maximum { get; init; } = int.MaxValue;
@@ -116,11 +117,17 @@ public static class SettingCatalog
                                                                           (!double.IsFinite(field.Width) ||
                                                                            field.Width <= 0)))
                 throw new InvalidDataException($"设置控件参数错误：{field.Property}");
+            if (field.OptionValues is { } optionValues &&
+                (field.Kind != "choice" || optionValues.Length != field.Options.Length ||
+                 optionValues.Distinct().Count() != optionValues.Length))
+                throw new InvalidDataException($"设置选项值无效：{field.Property}");
             if (expected == typeof(int))
             {
                 var defaultValue =
                     (int)typeof(Model.Setting).GetProperty(field.Property)!.GetValue(Model.Setting.Default)!;
-                if ((field.Kind == "choice" && (defaultValue < 0 || defaultValue >= field.Options.Length))
+                if ((field.Kind == "choice" && (field.OptionValues is { } values
+                        ? !values.Contains(defaultValue)
+                        : defaultValue < 0 || defaultValue >= field.Options.Length))
                     || (field.Kind == "number" && (defaultValue < field.Minimum || defaultValue > field.Maximum)))
                     throw new InvalidDataException($"设置控件范围未包含默认值：{field.Property}");
             }

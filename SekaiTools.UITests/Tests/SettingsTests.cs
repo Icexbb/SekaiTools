@@ -21,6 +21,41 @@ public sealed class SettingsTests
 {
     [DesktopFact]
     [Trait("Category", "Functional")]
+    public void UI_SETTINGS_006_旧省内存设置迁移到自动并保留高性能设置()
+    {
+        using var app = new ApplicationFixture("UI-SETTINGS-006", "Functional");
+        const string fieldId = "Settings.Field.RecognitionPerformanceMode";
+        var settings = Path.Combine(app.Data.Paths.DataRoot, "Data", "setting.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(settings)!);
+        File.WriteAllText(settings, """{"RecognitionPerformanceMode":0}""");
+
+        app.Step("加载旧设置", "旧档位显示为自动，下拉列表只包含自动和高性能", () =>
+        {
+            app.Start();
+            app.Navigate(Catalog.SettingsNavigation, Catalog.Settings);
+            var choice = app.Finder.ById(app.Window!, fieldId).AsComboBox();
+            Assert.Equal("自动", choice.SelectedItem?.Text);
+            choice.Expand();
+            Assert.Equal(new[] { "自动", "高性能" }, choice.Items.Select(item => item.Text));
+            choice.Select(1);
+            choice.Collapse();
+            WaitHelper.Until(() =>
+            {
+                using var saved = JsonDocument.Parse(File.ReadAllText(settings));
+                return saved.RootElement.GetProperty("RecognitionPerformanceMode").GetInt32() == 2;
+            }, "保存高性能模式");
+        });
+        app.Step("重新启动", "高性能设置重载后仍正确选中", () =>
+        {
+            app.Restart();
+            app.Navigate(Catalog.SettingsNavigation, Catalog.Settings);
+            Assert.Equal("高性能", app.Finder.ById(app.Window!, fieldId).AsComboBox().SelectedItem?.Text);
+        });
+        app.Step("退出", "正常退出", app.Close);
+    }
+
+    [DesktopFact]
+    [Trait("Category", "Functional")]
     public void UI_SETTINGS_005_受控更新响应并取消下载()
     {
         using var server = new LoopbackHttpFixture

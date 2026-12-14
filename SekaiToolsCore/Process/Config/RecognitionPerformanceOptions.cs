@@ -2,9 +2,8 @@ namespace SekaiToolsCore.Process.Config;
 
 public enum RecognitionPerformanceMode
 {
-    MemorySaving,
-    Automatic,
-    HighPerformance
+    Automatic = 1,
+    HighPerformance = 2
 }
 
 public sealed record RecognitionPerformanceOptions
@@ -27,18 +26,16 @@ public sealed record RecognitionPerformanceOptions
         if (!EnableFramePrefetch || width <= 0 || height <= 0 || availableBytes <= 0) return 0;
         var cap = Mode switch
         {
-            RecognitionPerformanceMode.MemorySaving => 128,
             RecognitionPerformanceMode.HighPerformance => Math.Clamp(MemoryBudgetMiB, 128, 4096),
             _ => 512
         };
         // Leave headroom for the existing decoder, matchers, UI and other applications.
         var budget = Math.Min((long)cap * 1024 * 1024, availableBytes / 4);
         var frameBytes = checked((long)width * height * (PrepareGrayFrames ? 4 : 3));
-        var reserveMiB = Mode == RecognitionPerformanceMode.MemorySaving ? 64 : 96;
-        var count = Math.Max(0, budget - reserveMiB * 1024L * 1024) / frameBytes;
+        const long reserveBytes = 96L * 1024 * 1024;
+        var count = Math.Max(0, budget - reserveBytes) / frameBytes;
         var maxFrames = Mode switch
         {
-            RecognitionPerformanceMode.MemorySaving => 4,
             RecognitionPerformanceMode.HighPerformance => 32,
             _ => 16
         };

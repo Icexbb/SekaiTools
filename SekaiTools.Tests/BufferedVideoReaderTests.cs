@@ -155,7 +155,7 @@ public class BufferedVideoReaderTests
     public void PerformanceModesHaveBoundedPools()
     {
         var available = 16L * 1024 * 1024 * 1024;
-        Assert.Equal(4, new RecognitionPerformanceOptions { Mode = RecognitionPerformanceMode.MemorySaving }
+        Assert.Equal(16, new RecognitionPerformanceOptions { Mode = RecognitionPerformanceMode.Automatic }
             .GetFrameCapacity(1920, 1080, available));
         Assert.Equal(32, new RecognitionPerformanceOptions { Mode = RecognitionPerformanceMode.HighPerformance }
             .GetFrameCapacity(3840, 2160, available));
