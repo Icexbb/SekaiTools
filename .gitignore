@@ -475,3 +475,7 @@ Build
 # Swift Package development output
 SekaiToolsMac/.build/
 SekaiToolsMac/.swiftpm/
+
+
+# Archify Data
+.archify
