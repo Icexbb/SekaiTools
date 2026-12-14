@@ -1,51 +1,8 @@
 # CLAUDE.md
 
-本文件为 Claude Code (claude.ai/code) 在此仓库中工作时提供指导。
+@AGENTS.md
 
-## 构建与运行
-
-```bash
-# 构建整个解决方案
-dotnet build SekaiTools.sln
-
-# 构建单个项目
-dotnet build SekaiToolsCore/SekaiToolsCore.csproj
-
-# 发布 WPF GUI（Release 模式，包含 Updater 打包）
-dotnet publish SekaiToolsGUI/SekaiToolsGUI.csproj -c Release -o Build/
-# 或使用批处理脚本
-./build.bat
-
-# 运行测试（桌面用例默认明确跳过，需单独显式启用）
-dotnet test SekaiTools.sln
-
-# 交互式 Windows 桌面上的 FlaUI 测试（首次先 restore）
-pwsh -NoProfile -File Tools/RunUITests.ps1
-```
-
-基于 .NET 10 的解决方案。所有项目通过 `Directory.Build.props` 全局启用可空引用类型。
-
-## 自动构建产物保留规则
-
-自动实验和验证输出统一放在 `.codex-build/`，优先复用任务输出目录，不要无限新建含完整原生运行库的副本。需要长期保留的实验在对应目录中放置 `.keep-build`，并在任务结束后及时解除不再需要的保护。
-
-使用 `pwsh -NoProfile -File Tools/CleanBuildArtifacts.ps1` 预览，增加 `-Apply` 执行。默认清理超过 7 天的白名单二进制；总占用超过 20 GiB 时优先清理更旧候选。最近 24 小时有文件更新的目录组、`.keep-build`、`native` 与 `native-dependencies-pinned` 受保护，容量上限不覆盖保护。报告、日志、素材、源码以及 `.codex-build` 之外的目录不自动删除。检测到活动构建或实验时跳过；无法读取进程时停止，不绕过检查。不要把 Git 忽略视为可以删除任意文件的依据。完整规则见 [构建产物清理](docs/build-artifact-cleanup.md)。
-
-## 代码格式
-
-统一使用 .NET SDK 自带的 `dotnet format` 格式化 C# 代码，遵循根目录 `.editorconfig`（四个空格缩进），不要以 IDE 的个人格式设置覆盖仓库规范。
-
-修改 C# 文件后、提交前，运行 `dotnet format SekaiTools.sln --no-restore`；首次使用或依赖变化时先执行 `dotnet restore SekaiTools.sln`。`Tools/` 下未加入主解决方案的工具项目，须对相应 `.csproj` 单独执行 `dotnet format <项目路径> --no-restore`，必要时先还原该项目。
-
-格式验证使用同一命令附加 `--verify-no-changes`，必须成功退出。日常改动可用 `--include <文件或目录>` 限定本次修改范围；全仓库格式整理不使用范围限制，不包含生成文件。`dotnet format` 不负责格式化 XAML、MSBuild XML（`.csproj` / `.props` / `.targets`）或 Markdown，不能据此宣称这些文件也已格式化。
-
-全仓库格式整理应独立提交，并完成解决方案构建及测试；日常格式化随对应功能提交，避免夹带无关文件改动。
-
-## Git 提交与版本发布
-
-提交与发布遵循 [SekaiTools Git 提交与版本发布规范](docs/sekaitools-release-conventions.md)，该文档链接通用提交格式和发布流程。
-
-准备或发布版本时使用项目 skill [`sekai-release`](.agents/skills/sekai-release/SKILL.md)，也可通过 `$sekai-release` 显式调用；该 skill 汇总本项目的版本同步、发布说明、验证、提交与标签流程。
+仓库级工作约定见 [AGENTS.md](AGENTS.md)。以下内容供处理字幕管线、WPF 界面及运行时集成时查阅。
 
 ## 架构概览
 
@@ -67,8 +24,6 @@ pwsh -NoProfile -File Tools/RunUITests.ps1
 | **SekaiTools.UITests** | net10.0-windows (x64) | 进程外 FlaUI/UIA3 测试、隔离桌面运行与失败诊断 |
 
 完整依赖方向和新代码放置规则见 [ARCHITECTURE.md](ARCHITECTURE.md)。
-
-UI 自动化运行、隔离和当前覆盖边界见 [Windows UI 自动化测试](docs/ui-automation.md)。UI 测试不能附加或关闭正式实例；新增页面测试必须使用独立数据根，当前最小闭环不能替代全页面业务及视觉验收。
 
 ### 核心数据流（"自动轴机"管线）
 
@@ -138,7 +93,7 @@ UI 自动化运行、隔离和当前覆盖边界见 [Windows UI 自动化测试]
 
 `App.xaml.cs` 中的 `AssemblyResolve` 处理器从 `libs/` 加载被移走的程序集。
 
-`BuildUpdater` 目标将 Updater 以 PublishSingleFile 发布为单个 `Updater.exe`，与 `7zr.exe` 一同复制到 Build 根目录。
+`BuildUpdater` 目标将 Updater 以 PublishSingleFile 发布为单个 `Updater.exe`，与 `7zr.exe` 一同复制到发布目录的 `tools/updater/`。
 
 ### 模板资源管理
 
