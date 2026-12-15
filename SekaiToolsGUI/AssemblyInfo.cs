@@ -11,5 +11,5 @@ using System.Windows;
                                               // app, or any theme specific resource dictionaries)
 )]
 [assembly: SupportedOSPlatform("windows")]
-[assembly: AssemblyVersion("1.18.0.1130")]
-[assembly: AssemblyFileVersion("1.18.0.1130")]
+[assembly: AssemblyVersion("2.0.0.1215")]
+[assembly: AssemblyFileVersion("2.0.0.1215")]
