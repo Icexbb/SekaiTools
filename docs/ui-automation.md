@@ -34,7 +34,7 @@ M1 新增 `UI-DESIGN-001` 组件预览用例：在隔离实例按 Ctrl+Alt+F12 �
 
 ## 当前范围
 
-`SekaiTools.UITests` 是独立于业务测试的进程外 FlaUI/UIA3 工程，使用 xUnit 2、FlaUI.Core/UIA3 5.0.0、与 GUI 对齐的 Windows .NET 10 目标框架和 x64。实施顺序见 [Fluent Workbench 方案](fluent-workbench-implementation-plan.md)。
+`SekaiTools.UITests` 是独立于业务测试的进程外 FlaUI/UIA3 工程，使用 xUnit 2、FlaUI.Core/UIA3 5.0.0、与 GUI 对齐的 Windows .NET 11 目标框架和 x64。实施顺序见 [Fluent Workbench 方案](fluent-workbench-implementation-plan.md)。
 
 M0-A 用例包括：
 

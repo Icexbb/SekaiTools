@@ -19,9 +19,11 @@ Sekai Tools 是面向《Project SEKAI》剧情字幕制作的 Windows 桌面工�
 ## 安装与启动
 
 1. 准备 Windows x64 环境。当前程序目标平台为 Windows 10 版本 2004（Build 19041）及以上。
-2. 安装 [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)，在下载页选择 **Windows x64** 的桌面运行时。普通 .NET Runtime 不包含 WPF 所需组件。
+2. 安装 [.NET 11 Desktop Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/11.0)，在下载页选择 **Windows x64** 的桌面运行时。普通 .NET Runtime 不包含 WPF 所需组件。
 3. 在 [Releases](https://github.com/Icexbb/SekaiTools/releases) 下载 `SekaiTools-<版本号>.7z`，完整解压到一个可写目录。
 4. 运行 `SekaiToolsGUI.exe`。保留同目录的 `libs/`、`runtimes/`、`tools/updater/` 及配置文件，不要只复制主程序 EXE。
+
+从使用 .NET 10 的旧版升级时，请先安装 .NET 11 Desktop Runtime x64，再选择「重启并更新」。
 
 发现更新时，程序会先询问是否下载。选择“暂不更新”后，本次启动不会下载更新，下次启动时会重新检查。确认下载后，程序会在后台下载并校验。顶部显示“重启并更新”后，可以选择何时重启。安装或启动失败时，更新助手会尝试恢复旧版。若更新中断后主程序无法启动，可运行同目录下的 `tools/updater/Updater.exe` 恢复。
 
@@ -132,7 +134,7 @@ Sekai Tools 是面向《Project SEKAI》剧情字幕制作的 Windows 桌面工�
 
 | 问题 | 检查方法 |
 | --- | --- |
-| 提示缺少 .NET 或无法启动 | 安装 .NET 10 Desktop Runtime x64，确认完整解压且依赖目录仍在主程序旁 |
+| 提示缺少 .NET 或无法启动 | 安装 .NET 11 Desktop Runtime x64，确认完整解压且依赖目录仍在主程序旁 |
 | 剧本列表或资源下载失败 | 检查网络、当前数据源和代理；必要时清除缓存、刷新列表，并查看运行日志 |
 | 无法加入字幕队列 | 视频、剧本和翻译三个文件都需要存在；核对文件路径及格式 |
 | 提示翻译与剧本不适用 | 用“脚本翻译”载入对应剧本，检查条目数量、顺序和全角冒号格式 |
@@ -146,7 +148,7 @@ Sekai Tools 是面向《Project SEKAI》剧情字幕制作的 Windows 桌面工�
 
 ## 从源码构建
 
-在 Windows 上安装 .NET 10 SDK，克隆仓库后在根目录运行：
+在 Windows 上安装 .NET 11 SDK，克隆仓库后在根目录运行：
 
 ```powershell
 dotnet build SekaiTools.sln -c Release

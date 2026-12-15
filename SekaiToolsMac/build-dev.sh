@@ -11,7 +11,7 @@ if [[ -z "$dotnet" && -x /usr/local/share/dotnet/dotnet ]]; then
   dotnet=/usr/local/share/dotnet/dotnet
 fi
 if [[ -z "$dotnet" || ! -x "$dotnet" ]]; then
-  echo 'Cannot find dotnet. Set DOTNET_EXECUTABLE to the .NET 10 executable.' >&2
+  echo 'Cannot find dotnet. Set DOTNET_EXECUTABLE to the .NET 11 executable.' >&2
   exit 1
 fi
 app="$root/artifacts/macos/SekaiTools.app"

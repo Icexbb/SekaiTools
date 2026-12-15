@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
-        <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+        <TargetFramework>net11.0-windows10.0.19041.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <IsPackable>false</IsPackable>
         <IsTestProject>true</IsTestProject>
@@ -10,12 +10,12 @@
     <ItemGroup>
         <Using Include="System.IO" />
         <None Update="TestData\**\*" CopyToOutputDirectory="PreserveNewest" />
-        <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.10.1" />
+        <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
         <PackageReference Include="xunit" Version="2.9.3" />
-        <PackageReference Include="xunit.runner.visualstudio" Version="4.0.0" PrivateAssets="all" />
+        <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" PrivateAssets="all" />
         <PackageReference Include="FlaUI.Core" Version="5.0.0" />
         <PackageReference Include="FlaUI.UIA3" Version="5.0.0" />
-        <PackageReference Include="System.Drawing.Common" Version="10.0.8" />
+        <PackageReference Include="System.Drawing.Common" Version="11.0.1" />
         <ProjectReference Include="..\SekaiToolsConfiguration\SekaiToolsConfiguration.csproj" />
         <ProjectReference Include="..\SekaiToolsBase\SekaiToolsBase.csproj" />
         <ProjectReference Include="..\SekaiToolsCore\SekaiToolsCore.csproj" />

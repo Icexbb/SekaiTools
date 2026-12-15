@@ -35,7 +35,7 @@ dotnet test SekaiTools.sln
 pwsh -NoProfile -File Tools/RunUITests.ps1
 ```
 
-基于 .NET 10 的解决方案。所有项目通过 `Directory.Build.props` 全局启用可空引用类型。
+解决方案目标框架为 .NET 11，由 `global.json` 选择 SDK。所有 C# 项目通过 `Directory.Build.props` 使用 C# 15 并启用可空引用类型。
 
 ## 自动构建产物保留规则
 

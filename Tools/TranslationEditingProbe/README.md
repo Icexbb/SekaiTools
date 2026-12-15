@@ -1,6 +1,6 @@
 # 翻译编辑回归探针
 
-Windows / .NET 10：
+Windows / .NET 11：
 
 ```powershell
 dotnet run --project Tools/TranslationEditingProbe/TranslationEditingProbe.csproj -p:UseSharedCompilation=false

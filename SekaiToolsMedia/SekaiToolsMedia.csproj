@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
-        <TargetFramework>net10.0</TargetFramework>
+        <TargetFramework>net11.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <RootNamespace>SekaiToolsMedia</RootNamespace>
@@ -8,6 +8,6 @@
 
     <ItemGroup>
         <ProjectReference Include="..\SekaiToolsBase\SekaiToolsBase.csproj"/>
-        <PackageReference Include="Emgu.CV" Version="5.0.0.6584"/>
+        <PackageReference Include="Emgu.CV" Version="5.1.0.6721" />
     </ItemGroup>
 </Project>

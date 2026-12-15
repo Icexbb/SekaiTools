@@ -6,18 +6,18 @@
 
 | 项目 | 目标框架 | 职责 |
 |---------|--------|------|
-| **SekaiToolsConfiguration** | net10.0 | 统一加载、校验并随发布产物复制网络端点配置 |
-| **SekaiToolsBase** | net10.0 | 游戏数据 DTO、剧本解析、翻译合并、共享日志/代理 |
-| **SekaiToolsSubtitles** | net10.0 | 独立 ASS 文档、样式、标签与绘图模型 |
-| **SekaiToolsCore** | net10.0 | 视频处理引擎与基础设施抽象：模板匹配 → FrameSet → 字幕生成 |
-| **SekaiToolsMedia** | net10.0 | VSPipe/FFmpeg 压制管线、编码参数与进度模型 |
-| **SekaiToolsFetch** | net10.0 | 从远程 API 下载并缓存游戏剧本数据 |
-| **SekaiToolsInfrastructure** | net10.0 | 模板资源下载校验、进度与历史文件存储 |
-| **SekaiToolsGUI** | net10.0-windows (WPF) | WPF 组合根、导航、ViewModel 与 Windows 集成 |
-| **SekaiToolsWorkbench** | net10.0 | 无 WPF 依赖的工作台模型与顺序任务队列 |
-| **SekaiToolsUpdater** | net10.0-windows (WPF) | 独立更新程序，由 GUI 发布目标构建并复制为 `Updater.exe` |
-| **SekaiTools.Tests** | net10.0 | 非 UI 项目的单元与兼容性测试 |
-| **SekaiTools.UITests** | net10.0-windows (x64) | 进程外 FlaUI/UIA3 测试、隔离桌面运行与失败诊断 |
+| **SekaiToolsConfiguration** | net11.0 | 统一加载、校验并随发布产物复制网络端点配置 |
+| **SekaiToolsBase** | net11.0 | 游戏数据 DTO、剧本解析、翻译合并、共享日志/代理 |
+| **SekaiToolsSubtitles** | net11.0 | 独立 ASS 文档、样式、标签与绘图模型 |
+| **SekaiToolsCore** | net11.0 | 视频处理引擎与基础设施抽象：模板匹配 → FrameSet → 字幕生成 |
+| **SekaiToolsMedia** | net11.0 | VSPipe/FFmpeg 压制管线、编码参数与进度模型 |
+| **SekaiToolsFetch** | net11.0 | 从远程 API 下载并缓存游戏剧本数据 |
+| **SekaiToolsInfrastructure** | net11.0 | 模板资源下载校验、进度与历史文件存储 |
+| **SekaiToolsGUI** | net11.0-windows (WPF) | WPF 组合根、导航、ViewModel 与 Windows 集成 |
+| **SekaiToolsWorkbench** | net11.0 | 无 WPF 依赖的工作台模型与顺序任务队列 |
+| **SekaiToolsUpdater** | net11.0-windows (WPF) | 独立更新程序，由 GUI 发布目标构建并复制为 `Updater.exe` |
+| **SekaiTools.Tests** | net11.0 | 非 UI 项目的单元与兼容性测试 |
+| **SekaiTools.UITests** | net11.0-windows (x64) | 进程外 FlaUI/UIA3 测试、隔离桌面运行与失败诊断 |
 
 完整依赖方向和新代码放置规则见 [ARCHITECTURE.md](../ARCHITECTURE.md)。
 
@@ -103,9 +103,9 @@
 
 ## NuGet 依赖注意事项
 
-- `System.Text.Json` 无需显式 PackageReference — `net10.0` 共享框架已内置
-- `Microsoft.Extensions.*` 系列包版本须与目标框架匹配（当前 10.0.8），不可使用 .NET 11 预览版
-- `System.Drawing.Common` 版本须与目标框架匹配（当前 10.0.8），其传递依赖 `System.Private.Windows.Core` 会要求匹配版本的 `System.Reflection.Metadata`
+- `System.Text.Json` 无需显式 PackageReference — `net11.0` 共享框架已内置
+- `Microsoft.Extensions.*` 系列包保持相关包之间的版本一致，使用与 .NET 11 兼容的稳定版本
+- `System.Drawing.Common` 使用与 .NET 11 兼容的稳定版本，其传递依赖 `System.Private.Windows.Core` 会要求匹配版本的 `System.Reflection.Metadata`
 - 已移除 `TextCopy`，改用内置剪贴板 API
 
 ## 调试环境变量

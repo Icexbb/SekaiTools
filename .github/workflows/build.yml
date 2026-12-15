@@ -10,7 +10,6 @@ on:
   workflow_dispatch:
 
 env:
-  DOTNET_VERSION: '10.0.x' # The .NET SDK version to use
   BUILD_DIR: 'SekaiTools'
   PROJECT_NAME: 'SekaiToolsGUI'
 
@@ -28,7 +27,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
+          global-json-file: global.json
 
       - name: Run Tests
         run: dotnet test SekaiTools.Tests/SekaiTools.Tests.csproj -c Release

@@ -11,6 +11,8 @@ on:
       - 'SekaiToolsBase/**'
       - 'SekaiToolsSubtitles/**'
       - 'SekaiToolsConfiguration/**'
+      - 'global.json'
+      - 'Directory.Build.props'
       - 'network-endpoints.json'
       - '.github/workflows/macos-client.yml'
   workflow_dispatch:
@@ -25,7 +27,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          global-json-file: global.json
       - name: Compile SwiftUI for Apple Silicon
         run: swift build --package-path SekaiToolsMac --arch arm64
       - name: Publish ARM64 host

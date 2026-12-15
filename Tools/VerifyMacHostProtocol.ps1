@@ -1,5 +1,5 @@
 param(
-    [string]$HostDll = (Join-Path $PSScriptRoot '../SekaiToolsHost/bin/Debug/net10.0/SekaiToolsHost.dll')
+    [string]$HostDll = (Join-Path $PSScriptRoot '../SekaiToolsHost/bin/Debug/net11.0/SekaiToolsHost.dll')
 )
 $ErrorActionPreference = 'Stop'
 $HostDll = (Resolve-Path -LiteralPath $HostDll).Path
