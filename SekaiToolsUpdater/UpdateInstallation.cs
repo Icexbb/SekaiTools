@@ -7,6 +7,7 @@ namespace SekaiToolsUpdater;
 
 internal sealed record UpdateFile(string Path, bool HadOriginal);
 
+/// <summary>在主进程退出后安装更新，并使用持久化日志支持中断恢复。</summary>
 internal static class UpdateInstallation
 {
     internal const string Journal = "install.json";

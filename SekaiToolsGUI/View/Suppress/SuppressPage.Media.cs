@@ -11,6 +11,7 @@ public partial class SuppressPage
     private static bool _shuttingDown;
     internal Func<string, SuppressionStorageCheck> InspectStorage { get; init; } = SuppressionStorageCheck.Inspect;
 
+    // 在界面层持有 Windows 电源请求，压制进程仍由 Media 管理。
     private static readonly VideoSuppressionQueue Queue = new(async (options, report, token) =>
     {
         using var powerRequest = SystemPowerRequest.Acquire("SekaiTools 正在压制视频");

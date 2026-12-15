@@ -50,6 +50,7 @@ struct HostFailure: LocalizedError {
 }
 
 @MainActor
+/// 将 SwiftUI 请求转为独立 Host 子进程的 JSON Lines 交互，并跟踪当前操作。
 final class HostClient: ObservableObject {
     @Published var busy = false
     @Published var status = "就绪"

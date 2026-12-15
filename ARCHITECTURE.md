@@ -25,23 +25,28 @@
 
 产品项目使用 `SekaiTools<职责>` 命名，根命名空间与项目名一致。ASS 模型使用 `SekaiToolsSubtitles.SubStationAlpha`，工作台模型使用 `SekaiToolsWorkbench.ViewModel`。
 
+## 代码模块架构
+
+![SekaiTools 代码模块架构](docs/sekaitools-architecture.svg)
+
+箭头从调用或组装方指向被调用模块。图展示主要运行关系，下方依赖清单注明产品项目直接引用。
+
 ## 允许的依赖方向
 
-```text
-SekaiToolsConfiguration     SekaiToolsBase            SekaiToolsSubtitles       SekaiToolsMedia
-      ↑                              ↑                       ↑
-      ├──────── SekaiToolsFetch       │                       │
-      └──────── SekaiToolsCore ──────┘                       │
-                       ↑                                    │
-                       └──── SekaiToolsInfrastructure ───────┘
-                                      ↑
-                                      │
-                    SekaiToolsGUI ─────┴──→ SekaiToolsFetch/Core/Media/Subtitles
+[README 模块索引](README.md#项目架构)列出各项目的职责与入口。下列箭头表示项目直接引用，省略重复的 `SekaiTools` 前缀。
 
-SekaiToolsGUI → SekaiToolsWorkbench → SekaiToolsFetch/Base/Configuration/Core
-SekaiToolsUpdater → SekaiToolsConfiguration（独立进程，无项目引用入边）
-SekaiTools.Tests → 所有被测非 UI 项目
+```text
+GUI            → Workbench、Fetch、Core、Infrastructure、Media、Subtitles、Configuration
+Host           → Base、Core、Infrastructure、Fetch、Configuration
+Workbench      → Fetch、Base、Configuration、Core
+Infrastructure → Base、Core、Media、Configuration
+Core           → Base、Subtitles
+Fetch          → Base、Configuration
+Media          → Base
+Updater        → Configuration
 ```
+
+SwiftUI 客户端使用 JSON Lines 调用 Host 子进程。GUI 发布目标单独构建 Updater；共享的更新路径、安装包和交接工具采用源码链接。
 
 必须遵守以下规则：
 
@@ -51,6 +56,32 @@ SekaiTools.Tests → 所有被测非 UI 项目
 4. `Updater` 由 GUI 的发布目标构建和复制，仅引用 `SekaiToolsConfiguration`。
 5. 项目若直接使用另一个程序集的公共类型，应声明直接 `ProjectReference`，不依赖偶然的传递引用。
 6. `Media` 可引用 `Base` 的共享 Logger，将压制流程诊断接入统一日志。
+
+## 功能模块内部架构
+
+### 轴机
+
+![轴机内部架构](docs/sekaitools-subtitle-architecture.svg)
+
+[字幕队列](SekaiToolsGUI/ViewModel/Subtitle/SubtitleQueuePageModel.cs)把素材和任务状态交给[识别会话](SekaiToolsCore/Process/SubtitleRecognitionSession.cs)。会话启动或恢复 [VideoProcessor](SekaiToolsCore/VideoProcessor.cs)，逐帧匹配对话、横幅和标记，收集可导出的事件区间。处理中按任务写入[检查点](SekaiToolsInfrastructure/Persistence/SubtitleQueueProgressStore.cs)，供未完成任务续跑。识别结果进入 [SubtitleExporter](SekaiToolsCore/SubtitleExporter.cs) 生成 ASS。已完成的历史记录可直接加载已有结果。
+
+### 下载
+
+![下载内部架构](docs/sekaitools-download-architecture.svg)
+
+[下载页](SekaiToolsGUI/View/Download/DownloadPage.xaml.cs)通过[数据源模型](SekaiToolsWorkbench/ViewModel/Download/DownloadPageModel.cs)发现和排序数据源，并按分类、筛选和搜索形成候选列表。用户加入队列后，[DownloadBatch](SekaiToolsFetch/DownloadBatch.cs)最多并行执行三个任务，按任务回报结果。[Fetcher](SekaiToolsFetch/Fetcher.cs)请求实际内容，[文件写入](SekaiToolsFetch/FetcherFileExtensions.cs)先写临时文件，再按覆盖策略移入目标路径。
+
+### 翻译
+
+![翻译内部架构](docs/sekaitools-translation-architecture.svg)
+
+[翻译页](SekaiToolsGUI/View/Translate/TranslatePage.xaml.cs)校验载入的剧本与译文，再由[编辑模型](SekaiToolsWorkbench/ViewModel/Translate/TranslatePageModel.cs)管理当前正文、参考译文与载入快照。[编辑历史](SekaiToolsWorkbench/ViewModel/Translate/TranslatePageModel.History.cs)负责撤销和重做。页面保存时按选择写出 V2 或旧版 TXT，未译正文导出为空，显式采用原文的条目保留原文。
+
+### 压制
+
+![压制内部架构](docs/sekaitools-encoding-architecture.svg)
+
+[压制队列](SekaiToolsGUI/View/Suppress/SuppressPage.Media.cs)将编码参数和输出位置交给 [VideoSuppressor](SekaiToolsMedia/VideoSuppressor.cs)。它先探测音轨，再启动 VSPipe 和 FFmpeg。VSPipe 读取源视频，有 ASS 时在帧上烧录字幕，并经 Y4M 管道将画面送给 FFmpeg。FFmpeg 负责编码和音轨处理，成功后将临时输出提交到目标路径。
 
 ## 新代码放置规则
 

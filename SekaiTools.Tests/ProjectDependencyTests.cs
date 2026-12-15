@@ -2,6 +2,7 @@ using System.Xml.Linq;
 
 namespace SekaiTools.Tests;
 
+/// <summary>用项目引用白名单核对产品层之间的直接依赖。</summary>
 public class ProjectDependencyTests
 {
     public static TheoryData<string, string[]> AllowedDependencies => new()

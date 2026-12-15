@@ -41,6 +41,7 @@ if (grayPlugin != null && ((!periodicColor && preview) || prepareGray || hardwar
 if (decoderThreads is < 1 or > 64) throw new ArgumentOutOfRangeException(nameof(decoderThreads));
 if (hardwareDecode && decoderThreads != null) throw new ArgumentException("Do not combine hardware and thread experiments");
 if (decodeOnly && decoderThreads != null) throw new ArgumentException("Use DecoderProbe for decoder-only thread experiments");
+// 第 0 轮用于预热，报告保留标记，便于汇总时排除该轮。
 for (var run = warmup ? 0 : 1; run <= runs; run++)
 {
     if (decodeOnly)

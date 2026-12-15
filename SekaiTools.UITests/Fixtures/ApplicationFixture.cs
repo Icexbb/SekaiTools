@@ -9,6 +9,7 @@ using SekaiToolsConfiguration;
 
 namespace SekaiTools.UITests.Fixtures;
 
+/// <summary>为每个桌面用例管理隔离数据、独立进程和失败现场。</summary>
 public sealed class ApplicationFixture : IDisposable
 {
     private readonly ConcurrentQueue<string> _output = new();

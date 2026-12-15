@@ -13,6 +13,7 @@ public sealed record SubtitleRecognitionResult(
     List<BannerBaseFrameSet> Banners,
     List<MarkerBaseFrameSet> Markers);
 
+/// <summary>统一桌面界面与命令宿主的识别生命周期，并通过传入的契约访问资源和检查点。</summary>
 public sealed class SubtitleRecognitionSession(
     Config.Config config,
     VideoProcessCallbacks callbacks,

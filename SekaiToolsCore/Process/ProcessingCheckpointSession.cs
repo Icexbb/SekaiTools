@@ -6,6 +6,7 @@ using ExtLogLevel = Microsoft.Extensions.Logging.LogLevel;
 
 namespace SekaiToolsCore.Process;
 
+/// <summary>根据帧进度和事件完成状态安排检查点；实际持久化由调用方提供的实现负责。</summary>
 internal sealed class ProcessingCheckpointSession(IProcessingStatePersistence persistence,
     Func<ProcessingState> captureCheckpoint)
 {

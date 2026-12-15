@@ -1,6 +1,7 @@
 namespace SekaiToolsConfiguration;
 
 /// <summary>Production paths remain unchanged; an explicit marked root isolates UI test processes.</summary>
+/// <summary>解析正式数据根与显式隔离的测试数据根，供界面和基础设施共同使用。</summary>
 public sealed class ApplicationPaths
 {
     public const string TestRootVariable = "SEKAI_TOOLS_TEST_ROOT";

@@ -158,7 +158,40 @@ dotnet publish SekaiToolsGUI/SekaiToolsGUI.csproj -c Release -o Build/
 
 发布命令会构建独立 Updater 并整理依赖目录，输出主程序位于 `Build/SekaiToolsGUI.exe`。
 
-完整功能规则、配置说明及开发资料见[文档索引](docs/README.md)。项目结构见[架构说明](ARCHITECTURE.md)，贡献和版本发布遵循[SekaiTools Git 提交与版本发布规范](docs/sekaitools-release-conventions.md)。项目内可使用 [`sekai-release`](.agents/skills/sekai-release/SKILL.md) skill 执行版本发布流程。
+完整功能规则、配置说明及开发资料见[文档索引](docs/README.md)。贡献和发布遵循[项目提交与版本发布规范](docs/sekaitools-release-conventions.md)。发布时可使用 [`sekai-release`](.agents/skills/sekai-release/SKILL.md)。
+
+## 项目架构
+
+[查看代码模块架构图](ARCHITECTURE.md#代码模块架构)
+
+箭头从调用或组装方指向被调用模块。Windows 工作台在同一进程运行编辑、识别和压制编排。macOS 客户端经子进程的 JSON Lines 协议调用 Host，共用游戏数据、翻译和识别能力。识别核心通过接口获取模板、写入检查点和记录历史，由 Infrastructure 实现这些接口。下表覆盖全部项目及开发工具。
+
+| 模块 | 架构职责与代码入口 |
+| --- | --- |
+| [SekaiToolsGUI](SekaiToolsGUI/) | Windows WPF 组合根。负责导航、页面交互、Windows 集成和业务组件组装，入口见 [App](SekaiToolsGUI/App.xaml.cs)。 |
+| [SekaiToolsWorkbench](SekaiToolsWorkbench/) | 无 WPF 依赖的工作台模型。包含翻译编辑及撤销、剧情筛选、导出选项和顺序任务队列，入口见 [TranslatePageModel](SekaiToolsWorkbench/ViewModel/Translate/TranslatePageModel.cs) 和 [SequentialTaskQueue](SekaiToolsWorkbench/Service/SequentialTaskQueue.cs)。 |
+| [SekaiToolsMac](SekaiToolsMac/) | Apple Silicon SwiftUI 客户端。界面和文件选择在 Swift 侧运行，[HostClient](SekaiToolsMac/Sources/SekaiToolsMac/HostClient.swift) 通过标准输入输出和 Host 子进程通信。 |
+| [SekaiToolsHost](SekaiToolsHost/) | 本地命令宿主。[Program](SekaiToolsHost/Program.cs) 分发翻译、下载和识别请求，输出进度与结果，诊断写入标准错误。 |
+| [SekaiToolsBase](SekaiToolsBase/) | 游戏 DTO、剧本及翻译领域规则、共享日志和代理配置。[Story](SekaiToolsBase/Story/Story.cs) 将剧本事件与翻译合并。 |
+| [SekaiToolsConfiguration](SekaiToolsConfiguration/) | 加载和校验[网络端点](SekaiToolsConfiguration/NetworkEndpoints.cs)、翻译规则，并解析[正式与测试数据根](SekaiToolsConfiguration/ApplicationPaths.cs)。 |
+| [SekaiToolsFetch](SekaiToolsFetch/) | 数据源选择、剧情目录、剧本与语音获取及缓存。[DownloadBatch](SekaiToolsFetch/DownloadBatch.cs) 管理有限并发、文件冲突和任务状态。 |
+| [SekaiToolsCore](SekaiToolsCore/) | [识别会话](SekaiToolsCore/Process/SubtitleRecognitionSession.cs) 驱动视频解码和模板匹配，将事件位置与时序写入 FrameSet，再生成字幕。通过接口使用外部资源和存储。 |
+| [SekaiToolsSubtitles](SekaiToolsSubtitles/) | ASS 文档、事件、样式、标签与绘图。由 [Subtitle](SekaiToolsSubtitles/SubStationAlpha/Subtitle.cs) 组装文档和写入 UTF-8 字幕文件。 |
+| [SekaiToolsInfrastructure](SekaiToolsInfrastructure/) | 提供[模板与压制资源](SekaiToolsInfrastructure/Resources/ResourceManager.cs)，落实识别检查点和历史的文件存储。 |
+| [SekaiToolsMedia](SekaiToolsMedia/) | [VideoSuppressor](SekaiToolsMedia/VideoSuppressor.cs) 编排 VSPipe 和 FFmpeg，管理转码、字幕烧录、进度和取消。 |
+| [SekaiToolsUpdater](SekaiToolsUpdater/) | 独立 Windows 更新进程。[UpdateInstallation](SekaiToolsUpdater/UpdateInstallation.cs) 等待主程序退出，再应用更新或按日志恢复。由 GUI 发布流程打包到 `tools/updater/`。 |
+| [SekaiTools.Tests](SekaiTools.Tests/) | 单元与兼容性回归，覆盖识别辅助逻辑、文件格式、持久化和[项目依赖边界](SekaiTools.Tests/ProjectDependencyTests.cs)。 |
+| [SekaiTools.UITests](SekaiTools.UITests/) | 进程外 FlaUI/UIA3 验收。从[隔离测试实例](SekaiTools.UITests/Fixtures/ApplicationFixture.cs)执行真实桌面操作，并采集报告与失败现场。 |
+| [Tools](Tools/) | 独立的开发脚本、故障探针与性能基准，包括[桌面测试入口](Tools/RunUITests.ps1)和[识别基准](Tools/RecognitionBenchmark/)。 |
+
+依赖方向和代码放置规则见[架构说明](ARCHITECTURE.md)。字幕管线及 WPF 实现细节见[开发指南](docs/development-guide.md)。
+
+### 功能模块内部架构
+
+- [轴机](ARCHITECTURE.md#轴机)覆盖任务队列、逐帧识别、检查点与 ASS 导出。
+- [下载](ARCHITECTURE.md#下载)覆盖数据源选择、浏览筛选、有限并发与文件写入。
+- [翻译](ARCHITECTURE.md#翻译)覆盖输入校验、编辑与参考译文、撤销重做和 TXT 导出。
+- [压制](ARCHITECTURE.md#压制)覆盖任务参数、VSPipe 帧处理、FFmpeg 编码与输出提交。
 
 ## 许可与声明
 

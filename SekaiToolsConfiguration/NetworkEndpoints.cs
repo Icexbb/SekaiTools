@@ -3,6 +3,7 @@ using System.Text.Json;
 
 namespace SekaiToolsConfiguration;
 
+/// <summary>加载与校验运行时端点配置，统一资源下载、游戏数据源与更新入口。</summary>
 public sealed class NetworkEndpoints
 {
     public const string FileName = "network-endpoints.json";

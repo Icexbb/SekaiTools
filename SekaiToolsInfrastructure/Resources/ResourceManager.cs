@@ -31,6 +31,7 @@ public struct Resource
     public long Size { get; set; }
 }
 
+/// <summary>实现识别模板与压制资源的路径解析、清单校验和按需下载。</summary>
 public class ResourceManager : ITemplateResourceProvider, IMediaResourceProvider
 {
     private const int MaxConcurrentDownloads = 3;

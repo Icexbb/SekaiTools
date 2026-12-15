@@ -66,6 +66,7 @@ public static class SubtitleQueueProgressStore
     }
 }
 
+/// <summary>将识别层的持久化契约桥接到任务检查点与历史存储。</summary>
 public sealed class SubtitleQueueProcessingStatePersistence : IIncrementalCheckpointPersistence
 {
     private SubtitleQueueProcessingStatePersistence()

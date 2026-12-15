@@ -16,6 +16,7 @@ using SekaiToolsUpdater;
 
 namespace SekaiToolsGUI;
 
+/// <summary>负责 Windows 应用启动、实例管理和桌面生命周期。</summary>
 public partial class App : Application
 {
     private const string SingleInstanceMutexName = @"Local\SekaiToolsGUI-1D56E931-7BB9-4E91-B960-76A04EC83C45";

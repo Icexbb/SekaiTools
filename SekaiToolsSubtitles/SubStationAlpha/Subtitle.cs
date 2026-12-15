@@ -2,6 +2,7 @@ using System.Text;
 
 namespace SekaiToolsSubtitles.SubStationAlpha;
 
+/// <summary>组合 ASS 各文档段，并将完整字幕序列化为 UTF-8 文本。</summary>
 public class Subtitle(
     ScriptInfo scriptInfo,
     Garbage garbage,

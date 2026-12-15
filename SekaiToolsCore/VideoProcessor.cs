@@ -56,6 +56,7 @@ public enum ProcessStopReason
     UnexpectedError // 未处理异常
 }
 
+/// <summary>驱动逐帧识别、匹配器回调以及进度快照，供识别会话启动和恢复。</summary>
 public class VideoProcessor : IDisposable
 {
     private const int ExceptionThreshold = 10;

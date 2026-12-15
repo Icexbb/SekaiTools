@@ -30,6 +30,7 @@ public sealed record DownloadUpdate(DownloadJob Job, DownloadStatus Status, stri
 public sealed record DownloadBatchResult(int Succeeded, int Failed, int Stopped, int Skipped);
 
 /// <summary>A fixed batch; new UI additions belong to the next batch.</summary>
+/// <summary>以有限并发执行下载，并按任务身份报告冲突、跳过和完成等状态。</summary>
 public sealed class DownloadBatch
 {
     private readonly Func<DownloadJob, ExistingFilePolicy, CancellationToken, Task> _download;

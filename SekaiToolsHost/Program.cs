@@ -5,6 +5,7 @@ using SekaiToolsHost;
 
 Console.InputEncoding = Encoding.UTF8;
 Console.OutputEncoding = new UTF8Encoding(false);
+// Host 通过标准输入接收命令，将进度与最终结果作为独立 JSON 行返回。
 var output = Console.Out;
 // Shared business logging uses Console. Keep it off the machine-readable stream.
 Console.SetOut(Console.Error);

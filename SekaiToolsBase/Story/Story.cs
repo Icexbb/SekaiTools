@@ -3,6 +3,7 @@ using SekaiToolsBase.Story.Translation;
 
 namespace SekaiToolsBase.Story;
 
+/// <summary>按剧本顺序合并原始事件与翻译，供编辑和字幕生成共享。</summary>
 public class Story
 {
     [Flags]

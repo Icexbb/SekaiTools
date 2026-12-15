@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 namespace SekaiToolsWorkbench.Service;
 
 /// <summary>A single-consumer queue. Access it on the owning UI context.</summary>
+/// <summary>串行推进待处理任务；历史条目供浏览，停止队列后等待当前执行结束。</summary>
 public sealed class SequentialTaskQueue<T>(Func<T, Task> execute) where T : class
 {
     private TaskCompletionSource? _completion;

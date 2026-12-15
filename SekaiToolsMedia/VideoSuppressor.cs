@@ -10,6 +10,7 @@ using LogLevel = Microsoft.Extensions.Logging.LogLevel;
 
 namespace SekaiToolsMedia;
 
+/// <summary>为转码或烧录组装外部进程，管理取消与进度回报。</summary>
 public sealed partial class VideoSuppressor(IMediaResourceProvider resourceProvider) : IDisposable
 {
     private readonly Stopwatch _elapsed = new();
