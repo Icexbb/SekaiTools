@@ -71,7 +71,7 @@ public sealed class TranslationEditorTests
             Assert.Equal("原文丙", app.Finder.ById(app.Window!, "Translation.SearchBox").AsTextBox().Text);
             Assert.Equal("第三译文。", app.Finder.ById(app.Window!, "Translation.Dialog.3.TargetText").AsTextBox().Text);
         });
-        app.Step("过滤列表导出", "输出全篇三条且保持原剧本顺序，未译沿用原文", () =>
+        app.Step("过滤列表导出", "输出全篇三条且保持原剧本顺序，未译导出为空", () =>
         {
             app.Finder.ById(app.Window!, Catalog.LoadScript).Focus();
             using (Keyboard.Pressing(VirtualKeyShort.CONTROL)) Keyboard.Type(VirtualKeyShort.KEY_S);
@@ -80,7 +80,7 @@ public sealed class TranslationEditorTests
             var output = Path.ChangeExtension(scriptPath, ".txt");
             WaitHelper.Until(() => File.Exists(output), "导出完成");
             var parsed = new SekaiToolsBase.Story.Translation.TranslationData(output);
-            Assert.Equal(new[] { "原文甲", "第二译文。", "第三译文。" }, parsed.ForScript(new GameScript(scriptPath)).Select(item => item.Body));
+            Assert.Equal(new[] { "", "第二译文。", "第三译文。" }, parsed.ForScript(new GameScript(scriptPath)).Select(item => item.Body));
             app.Finder.ById(app.Window!, "Translation.SearchBox").AsTextBox().Text = "";
             Assert.Equal("第二译文。", app.Finder.ById(app.Window!, "Translation.Dialog.2.TargetText").AsTextBox().Text);
             Assert.Equal("第三译文。", app.Finder.ById(app.Window!, "Translation.Dialog.3.TargetText").AsTextBox().Text);

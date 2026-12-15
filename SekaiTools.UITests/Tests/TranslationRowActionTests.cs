@@ -73,8 +73,8 @@ public sealed class TranslationRowActionTests
             Filter(1);
             WaitHelper.Until(() => app.Window!.FindFirstDescendant(cf => cf.ByAutomationId("Translation.Dialog.1.TargetText")) is null, "撤销同时恢复留空标记");
             Filter(0);
-            Choose(1, "标为未译（导出沿用原文）");
-            WaitHelper.Until(() => State(1) == "未译 · 导出沿用原文", "行内显示未译及导出后果");
+            Choose(1, "标为未译（导出空白）");
+            WaitHelper.Until(() => State(1) == "未译 · 导出空白", "行内显示未译及导出后果");
             Filter(1);
             Edit(1);
             Filter(0);
@@ -83,7 +83,7 @@ public sealed class TranslationRowActionTests
             Filter(1);
             Edit(2);
         });
-        app.Step("筛选中保存", "全篇V2保留留空、未译回退原文和显式原文，参考文件未变", () =>
+        app.Step("筛选中保存", "全篇 V2 将留空和未译正文导出为空，保留显式采用的原文与参考源文件", () =>
         {
             app.Finder.ById(app.Window!, Catalog.LoadScript).Focus();
             using (Keyboard.Pressing(VirtualKeyShort.CONTROL)) Keyboard.Type(VirtualKeyShort.KEY_S);
@@ -93,7 +93,7 @@ public sealed class TranslationRowActionTests
             WaitHelper.Until(() => File.Exists(output), "条目操作结果落盘");
             var data = new SekaiToolsBase.Story.Translation.TranslationData(output);
             Assert.True(data.IsV2);
-            Assert.Equal(new[] { "", "原文乙。", "原文丙。" }, data.ForScript(new GameScript(script)).Select(line => line.Body));
+            Assert.Equal(new[] { "", "", "原文丙。" }, data.ForScript(new GameScript(script)).Select(line => line.Body));
             Assert.Equal(referenceHash, SHA256.HashData(File.ReadAllBytes(reference)));
             Filter(0);
             OpenActions(1);

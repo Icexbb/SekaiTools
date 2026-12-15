@@ -46,7 +46,7 @@
                         <MenuItem Header="查看上下文（显示全部条目）" Tag="context" Click="ApplyAction" />
                         <MenuItem Header="采用参考译文（仅此条正文）" Tag="reference" Click="ApplyAction"
                                   IsEnabled="{Binding Body.ReferenceAvailable}" />
-                        <MenuItem Header="标为未译（导出沿用原文）" Tag="untranslated" Click="ApplyAction" />
+                        <MenuItem Header="标为未译（导出空白）" Tag="untranslated" Click="ApplyAction" />
                         <MenuItem Header="有意留空（导出空白）" Tag="blank" Click="ApplyAction" />
                         <MenuItem Header="使用原文" Tag="original" Click="ApplyAction" />
                     </ContextMenu>

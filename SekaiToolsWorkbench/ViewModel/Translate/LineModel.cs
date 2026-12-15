@@ -70,7 +70,7 @@ public abstract class LineModel : ViewModelBase
     public bool IsExplicitEmpty => string.IsNullOrWhiteSpace(Body.Translated) && Body.PreserveEmpty;
     public bool HasWarning => this is LineDialogModel dialog && !string.IsNullOrEmpty(dialog.Check);
 
-    public string StateText => IsUntranslated ? "未译 · 导出沿用原文" :
+    public string StateText => IsUntranslated ? "未译 · 导出空白" :
         IsExplicitEmpty ? "有意留空" :
         Body.Translated == Body.Original ? "沿用原文" : "已有译文";
 

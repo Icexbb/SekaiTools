@@ -78,7 +78,7 @@ public sealed class TranslationLongDocumentTests
             metrics["FilterToLastMs"] = watch.Elapsed.TotalMilliseconds;
             ScreenshotHelper.CaptureStable(app.Window!, Path.Combine(app.Data.Directory, "Screenshots"), "LongDocument.Filtered");
         });
-        app.Step("保存完整剧本", "筛选只影响显示，磁盘输出保持300条原始顺序", () =>
+        app.Step("保存完整剧本", "筛选只影响显示，导出保持 300 条原始顺序，未译正文为空", () =>
         {
             app.Finder.ById(app.Window!, Catalog.LoadScript).Focus();
             using (Keyboard.Pressing(VirtualKeyShort.CONTROL)) Keyboard.Type(VirtualKeyShort.KEY_S);
@@ -90,7 +90,7 @@ public sealed class TranslationLongDocumentTests
             Assert.Equal(count, parsed.Length);
             Assert.Equal("首条译文。", parsed[0]);
             Assert.Equal("末条译文。", parsed[^1]);
-            for (var index = 1; index < count - 1; index++) Assert.Equal($"固定长篇原文{index + 1:D4}。", parsed[index]);
+            for (var index = 1; index < count - 1; index++) Assert.Empty(parsed[index]);
             app.Finder.ById(app.Window!, "Translation.SearchBox").AsTextBox().Text = "";
             Assert.Equal("首条译文。", app.Finder.ById(app.Window!, "Translation.Dialog.1.TargetText").AsTextBox().Text);
             ScreenshotHelper.CaptureStable(app.Window!, Path.Combine(app.Data.Directory, "Screenshots"), "LongDocument.Saved");

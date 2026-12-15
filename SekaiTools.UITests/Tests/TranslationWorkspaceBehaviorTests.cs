@@ -134,7 +134,7 @@ public sealed class TranslationWorkspaceBehaviorTests
             WaitHelper.Until(() => !ui.Button("Translation.ZoomOut").IsEnabled, "恢复100%下限");
             Assert.InRange(FontSize(), font - 0.1, font + 0.1);
         });
-        app.Step("保存结果", "磁盘保留独立/同步角色译名以及未格式化正文", () =>
+        app.Step("保存结果", "磁盘保留独立与同步角色译名、未格式化正文及未译空白", () =>
         {
             ui.Shortcut(VirtualKeyShort.KEY_S);
             var options = app.Finder.ById(app.Window!, "Translation.SaveOptions");
@@ -143,7 +143,7 @@ public sealed class TranslationWorkspaceBehaviorTests
             WaitHelper.Until(() => File.Exists(output), "同步与格式化结果落盘");
             var values = new TranslationData(output).ForScript(ui.Script).Cast<DialogTranslate>().ToArray();
             Assert.Equal("独立译名", values[0].Chara); Assert.Equal("同步译名", values[1].Chara);
-            Assert.Equal("保留?!", values[0].Body); Assert.Equal("原文乙。", values[1].Body);
+            Assert.Equal("保留?!", values[0].Body); Assert.Empty(values[1].Body);
         });
         app.Step("退出", "已保存工作区正常关闭", app.Close);
         double FontSize() => Convert.ToDouble(ui.Body(1).Patterns.Text.Pattern.DocumentRange.GetAttributeValue(app.Window!.Automation.TextAttributeLibrary.FontSize), CultureInfo.InvariantCulture);
